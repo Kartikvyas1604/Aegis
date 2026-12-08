@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "scheme": "aegis",
+    "userInterfaceStyle": "automatic",
+    "orientation": "default",
+    "web": {
+      "output": "static"
+    },
+    "name": "aegis",
+    "slug": "aegis",
+    "android": {
+      "package": "com.anonymous.aegis"
+    },
+    "plugins": [
+      [
+        "expo-dev-client",
+        {
+          "showMenuAtLaunch": false,
+          "skipOnboarding": true
+        }
+      ],
+      "expo-router"
+    ]
+  }
+}
