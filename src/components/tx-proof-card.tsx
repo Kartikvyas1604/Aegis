@@ -1,0 +1,80 @@
+import { openURL } from 'expo-linking'
+import { ChevronRight, CircleAlert, CircleCheck, CircleDashed } from 'lucide-react-native'
+import { Pressable, Text, View } from 'react-native'
+import { useCSSVariable } from 'uniwind'
+import type { ActivityEvent } from '../api/types'
+import { SEVERITY } from '../theme/tokens'
+import { cn } from '../utils/cn'
+import { cssColorToRgba } from '../utils/css-color'
+import { formatRelativeTime, truncateAddress } from '../utils/format'
+
+export interface TxProofCardProps {
+  event: ActivityEvent
+  onPress?: () => void
+  className?: string
+}
+
+const MODE_LABEL: Record<ActivityEvent['mode'], string> = {
+  autonomous: 'Agent swap',
+  blocked: 'Blocked attack',
+  cosigned: 'Hardware co-sign',
+  manual: 'Manual swap',
+}
+
+/**
+ * Proof-first timeline row (spec §1: TxProofCard.tsx): truncated signature,
+ * exact SPL balance delta, live confirmation status, and 1-tap Solana
+ * Explorer. Green = safe autonomous, red = blocked, violet = hardware
+ * co-signed (spec §5B4).
+ */
+export function TxProofCard({ event, onPress, className }: TxProofCardProps) {
+  const successColor = cssColorToRgba(String(useCSSVariable('--color-success') ?? ''))
+  const dangerColor = cssColorToRgba(String(useCSSVariable('--color-danger') ?? ''))
+  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
+
+  const severity =
+    event.mode === 'blocked' ? SEVERITY.blocked : event.mode === 'cosigned' ? SEVERITY.hardware : SEVERITY.safe
+  const statusIcon =
+    event.status === 'confirmed' ? (
+      <CircleCheck size={15} color={successColor} aria-hidden />
+    ) : event.status === 'failed' ? (
+      <CircleAlert size={15} color={dangerColor} aria-hidden />
+    ) : (
+      <CircleDashed size={15} color={mutedColor} aria-hidden />
+    )
+
+  const body = (
+    <View className="flex-row items-start gap-3">
+      <View className="mt-0.5">{statusIcon}</View>
+      <View className="flex-1 gap-0.5">
+        <View className="flex-row items-center gap-2">
+          <Text className={cn('text-xs font-body uppercase tracking-widest', severity.text)}>
+            {MODE_LABEL[event.mode]}
+          </Text>
+          <Text className="text-xs font-body text-muted-foreground">{formatRelativeTime(event.createdAt)}</Text>
+        </View>
+        <Text className="font-mono text-xs text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+          {event.balanceDelta}
+        </Text>
+        <Text className="font-mono text-xs text-muted-foreground">{truncateAddress(event.txSig, 6)}</Text>
+        {event.reason ? <Text className="text-xs font-body text-muted-foreground">{event.reason}</Text> : null}
+      </View>
+      <ChevronRight size={16} color={mutedColor} aria-hidden />
+    </View>
+  )
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${MODE_LABEL[event.mode]} transaction ${truncateAddress(event.txSig, 6)}, ${event.status}. Open in Solana Explorer.`}
+      onPress={() => {
+        onPress?.()
+        // Spec §5B4: every proof opens the real Explorer/Solscan.
+        void openURL(`https://explorer.solana.com/tx/${event.txSig}`)
+      }}
+      className={cn('min-h-11 rounded-xl border border-border bg-card p-3.5 active:bg-accent', className)}
+    >
+      {body}
+    </Pressable>
+  )
+}
