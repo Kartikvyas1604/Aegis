@@ -1,6 +1,6 @@
-import { airdropFactory, lamports, type GetSignatureStatusesApi, type RequestAirdropApi, type Rpc } from '@solana/kit'
+import { airdropFactory, lamports, type GetSignatureStatusesApi, type RequestAirdropApi, type Rpc } from '../../../../node_modules/@solana/kit/dist/types'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useMobileWallet } from '../../../../node_modules/@wallet-ui/react-native-kit/dist/types'
 
 // Requests an airdrop for the connected wallet. Only works on clusters with a
 // faucet, like localnet.

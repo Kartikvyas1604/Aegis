@@ -1,6 +1,6 @@
 import { fetchMaybeCounter, findCounterPda } from '@project/anchor'
 import { useQuery } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useMobileWallet } from '../../../../node_modules/@wallet-ui/react-native-kit/dist/types'
 
 // The connected wallet's counter account: its derived address, and a `count`
 // that is `null` until the account is initialized. Each wallet has its own

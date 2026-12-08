@@ -35,7 +35,7 @@ import {
   type MaybeAccount,
   type MaybeEncodedAccount,
   type ReadonlyUint8Array,
-} from '@solana/kit'
+} from '../../../../../../node_modules/@solana/kit/dist/types'
 
 export const COUNTER_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([255, 176, 4, 245, 188, 253, 124, 25])
 

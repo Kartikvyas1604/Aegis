@@ -12,7 +12,7 @@ import {
   getProgramDerivedAddress,
   type Address,
   type ProgramDerivedAddress,
-} from '@solana/kit'
+} from '../../../../../../node_modules/@solana/kit/dist/types'
 
 export type InitializeCounterSeeds = {
   payer: Address

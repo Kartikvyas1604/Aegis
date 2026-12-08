@@ -30,12 +30,12 @@ import {
   type ReadonlyUint8Array,
   type TransactionSigner,
   type WritableAccount,
-} from '@solana/kit'
+} from '../../../../../../node_modules/@solana/kit/dist/types'
 import {
   getAccountMetaFactory,
   getAddressFromResolvedInstructionAccount,
   type ResolvedInstructionAccount,
-} from '@solana/kit/program-client-core'
+} from '../../../../../../node_modules/@solana/kit/dist/types/program-client-core'
 import { findCounterPda } from '../pdas'
 import { HELLO_WORLD_PROGRAM_ADDRESS } from '../programs'
 

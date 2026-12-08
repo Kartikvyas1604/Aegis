@@ -11,15 +11,15 @@ import {
   signature,
   type Instruction,
   type TransactionSigner,
-} from '@solana/kit'
+} from '../../../../node_modules/@solana/kit/dist/types'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useMobileWallet } from '../../../../node_modules/@wallet-ui/react-native-kit/dist/types'
 import { AppState } from 'react-native'
 import {
   createRecentSignatureConfirmationPromiseFactory,
   getTimeoutPromise,
   waitForRecentTransactionConfirmationUntilTimeout,
-} from '@solana/transaction-confirmation'
+} from '../../../../node_modules/@solana/transaction-confirmation/dist/types'
 
 // Sends instructions from the generated program client through the wallet with
 // Mobile Wallet Adapter. The wallet's sending signer must be the only signer in

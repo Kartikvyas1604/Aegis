@@ -7,7 +7,7 @@ import {
   createSolanaDevnet,
   createSolanaLocalnet,
   MobileWalletProvider,
-} from '@wallet-ui/react-native-kit'
+} from '../../node_modules/@wallet-ui/react-native-kit/dist/types'
 import { NetworkProvider } from '../features/network/network-provider'
 
 // Localnet: run `npx solana-mobile@latest localnet` to start it and forward it to the device.

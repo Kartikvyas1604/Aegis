@@ -27,13 +27,13 @@ import {
   type Instruction,
   type InstructionWithData,
   type ReadonlyUint8Array,
-} from '@solana/kit'
+} from '../../../../../../node_modules/@solana/kit/dist/types'
 import {
   addSelfFetchFunctions,
   addSelfPlanAndSendFunctions,
   type SelfFetchFunctions,
   type SelfPlanAndSendFunctions,
-} from '@solana/kit/program-client-core'
+} from '../../../../../../node_modules/@solana/kit/dist/types/program-client-core'
 import { getCounterCodec, type Counter, type CounterArgs } from '../accounts'
 import {
   getIncrementInstructionAsync,

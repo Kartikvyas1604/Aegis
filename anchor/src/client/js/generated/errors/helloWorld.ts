@@ -11,7 +11,7 @@ import {
   type Address,
   type SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM,
   type SolanaError,
-} from '@solana/kit'
+} from '../../../../../../node_modules/@solana/kit/dist/types'
 import { HELLO_WORLD_PROGRAM_ADDRESS } from '../programs'
 
 /** CounterOverflow: Counter has reached the maximum value */

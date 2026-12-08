@@ -1,6 +1,6 @@
 import { openURL } from 'expo-linking'
 import { Pressable, Text, View } from 'react-native'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useMobileWallet } from '../../../node_modules/@wallet-ui/react-native-kit/dist/types'
 import { AppAddressLink } from '../../components/app-address-link'
 import { formatError } from '../../utils/format-error'
 import { useAirdropMutation } from '../account/data-access/use-airdrop-mutation'
