@@ -1,0 +1,217 @@
+import { getExpoPublicEnvVariable } from '../utils/env'
+import type { ActivityEvent, CoSignChallenge, CoSignStatus, OhlcvPoint, ProxyErrorBody, RiskReport } from './types'
+
+/**
+ * The ONLY network dependency of the app besides Solana RPC: aegis-proxy
+ * (spec §1: api/proxyClient.ts). Real fetch with timeouts, strict types,
+ * real errors — on failure callers show an error state, never fake data
+ * (zero-simulation mandate).
+ */
+
+export interface ProxyConfig {
+  baseUrl: string
+}
+
+export class ProxyApiError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string, message: string) {
+    super(message)
+    this.name = 'ProxyApiError'
+    this.status = status
+    this.code = code
+  }
+}
+
+export class ProxyNotConfiguredError extends Error {
+  constructor() {
+    super('EXPO_PUBLIC_PROXY_URL is not set. Point the app at a running aegis-proxy instance.')
+    this.name = 'ProxyNotConfiguredError'
+  }
+}
+
+const DEFAULT_TIMEOUT_MS = 10_000
+
+export function proxyBaseUrl(): string {
+  const url = getExpoPublicEnvVariable('EXPO_PUBLIC_PROXY_URL')
+  if (!url || url.length === 0) throw new ProxyNotConfiguredError()
+  return url.replace(/\/$/, '')
+}
+
+async function request<T>(path: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
+  let url: string
+  try {
+    url = `${proxyBaseUrl()}${path}`
+  } catch (error) {
+    throw error instanceof ProxyNotConfiguredError ? error : error
+  }
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, ...rest } = init
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const response = await fetch(url, { ...rest, signal: controller.signal })
+    if (!response.ok) {
+      let code = 'PROXY_ERROR'
+      let message = `Proxy returned ${response.status}`
+      try {
+        const body = (await response.json()) as ProxyErrorBody
+        if (body.error?.code) code = body.error.code
+        if (body.error?.message) message = body.error.message
+      } catch {
+        // Non-JSON error body — keep the status-line message.
+      }
+      throw new ProxyApiError(response.status, code, message)
+    }
+    return (await response.json()) as T
+  } catch (error) {
+    if (error instanceof ProxyApiError) throw error
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new ProxyApiError(0, 'TIMEOUT', 'The proxy did not respond in time.')
+    }
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export const proxyClient = {
+  /** Live CoinGecko risk breakdown for one mint. */
+  tokenRisk(mint: string): Promise<RiskReport> {
+    return request<RiskReport>(`/api/token-risk?mint=${encodeURIComponent(mint)}`)
+  },
+
+  /** Real OHLCV candles (minute) for the sparkline. */
+  ohlcv(mint: string, limit = 24): Promise<OhlcvPoint[]> {
+    return request<OhlcvPoint[]>(`/api/ohlcv?mint=${encodeURIComponent(mint)}&limit=${limit}`)
+  },
+
+  /** Persisted audit timeline for a vault. */
+  activity(vaultPubkey: string, limit = 50): Promise<ActivityEvent[]> {
+    return request<ActivityEvent[]>(`/api/activity?vault=${encodeURIComponent(vaultPubkey)}&limit=${limit}`)
+  },
+
+  /** Submit a hardware P-256 co-signature for a pending challenge. */
+  submitCosign(input: { id: string; secp256r1SigHex: string; hardwarePubkeyHex: string }): Promise<{ status: CoSignStatus }> {
+    return request<{ status: CoSignStatus }>('/api/cosign/submit', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+  },
+
+  /** Reject an attack — stops the agent's retry loop immediately. */
+  rejectCosign(id: string): Promise<{ status: CoSignStatus }> {
+    return request<{ status: CoSignStatus }>('/api/cosign/reject', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id }),
+    })
+  },
+
+  /** "Trigger Live Agent Trade" — fires a REAL onchain agent run (§5B4). */
+  triggerAgentTrade(input: { vaultPubkey: string; tokenKind: 'safe' | 'risky' }): Promise<{ accepted: boolean }> {
+    return request<{ accepted: boolean }>('/api/agent/run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+  },
+
+  async health(): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/health', { timeoutMs: 5_000 })
+  },
+}
+
+// ---------- WebSocket (COSIGN_REQUIRED / COSIGN_EXECUTED relay) ----------
+
+export type ProxySocketEvent =
+  | { type: 'COSIGN_REQUIRED'; challenge: CoSignChallenge }
+  | { type: 'COSIGN_SIGNED'; id: string }
+  | { type: 'COSIGN_EXECUTED'; id: string; txSig: string }
+  | { type: 'COSIGN_REJECTED'; id: string }
+  | { type: 'PRICE_UPDATE'; mint: string; priceUsd: number }
+
+type Listener = (event: ProxySocketEvent) => void
+
+/**
+ * Auto-reconnecting WebSocket to the proxy relay. Exponential backoff,
+ * real connection states surfaced to the UI — never a fake "connected".
+ */
+export class ProxySocket {
+  private ws: WebSocket | null = null
+  private listeners = new Set<Listener>()
+  private backoffMs = 1_000
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  private closedByUser = false
+  private vault: string | null
+
+  constructor(vaultPubkey: string | null) {
+    this.vault = vaultPubkey
+  }
+
+  private get vaultPubkey(): string | null {
+    return this.vault
+  }
+
+  setVault(vaultPubkey: string | null) {
+    if (vaultPubkey === this.vault) return
+    this.vault = vaultPubkey
+    this.close()
+    if (vaultPubkey) this.open()
+  }
+
+  on(listener: Listener): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  open() {
+    if (!this.vaultPubkey || this.ws) return
+    let url: string
+    try {
+      url = `${proxyBaseUrl().replace(/^http/, 'ws')}/ws?vault=${encodeURIComponent(this.vaultPubkey)}`
+    } catch {
+      return // Proxy not configured — surface via data-fetch errors instead.
+    }
+    this.closedByUser = false
+    const ws = new WebSocket(url)
+    this.ws = ws
+    ws.onmessage = (message) => {
+      try {
+        const event = JSON.parse(String(message.data)) as ProxySocketEvent
+        for (const listener of this.listeners) listener(event)
+      } catch {
+        // Malformed frame — ignore, real data will follow on the next tick.
+      }
+    }
+    ws.onclose = () => {
+      this.ws = null
+      if (!this.closedByUser) this.scheduleReconnect()
+    }
+    ws.onerror = () => {
+      ws.close()
+    }
+  }
+
+  private scheduleReconnect() {
+    if (this.reconnectTimer) return
+    const delay = this.backoffMs
+    this.backoffMs = Math.min(this.backoffMs * 2, 30_000)
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
+      this.open()
+    }, delay)
+  }
+
+  close() {
+    this.closedByUser = true
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    this.ws?.close()
+    this.ws = null
+    this.backoffMs = 1_000
+  }
+}
