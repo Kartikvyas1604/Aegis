@@ -38,6 +38,13 @@
       --color-danger: oklch(0.68 0.2 25);
       --color-destructive: oklch(0.55 0.22 25);
       --color-destructive-foreground: oklch(0.98 0 0);
+
+      /* gradient stops (RN renders these via expo-linear-gradient) */
+      --color-glow: oklch(0.15 0.025 155);
+      --color-accent-b: oklch(0.78 0.18 165);
+
+      /* hardware secp256r1 signature events (spec v2.1 §5A) */
+      --color-hardware: oklch(0.7 0.15 285);
     }
 
     @variant light {
@@ -68,6 +75,35 @@
       --color-danger: oklch(0.48 0.19 25);
       --color-destructive: oklch(0.55 0.22 25);
       --color-destructive-foreground: oklch(0.98 0 0);
+
+      /* gradient stops (RN renders these via expo-linear-gradient) */
+      --color-glow: oklch(0.95 0.015 155);
+      --color-accent-b: oklch(0.5 0.16 165);
+
+      /* hardware secp256r1 signature events (spec v2.1 §5A) */
+      --color-hardware: oklch(0.5 0.15 285);
     }
   }
+}
+
+/*
+ * Typography — user-selected trio (Caesar Dressing display + Xanh Mono body).
+ * Fonts are bundled locally via @expo-google-fonts and loaded in src/app/_layout.tsx
+ * (expo-font) — no network fetch at runtime, no FOUT.
+ */
+@theme {
+  --font-display: CaesarDressing_400Regular;
+  --font-body: XanhMono_400Regular;
+  --font-mono: XanhMono_400Regular;
+  --font-italic: XanhMono_400Regular_Italic;
+}
+
+/*
+ * Brand gradients — restrained per Chromium's technical/minimal mood.
+ * Strings are consumed on web; on native, components read the stop colors
+ * (--color-glow / --color-accent-b) and pass them to expo-linear-gradient.
+ */
+@theme static {
+  --gradient-bg: linear-gradient(135deg, oklch(0.12 0 0) 0%, oklch(0.15 0.025 155) 100%);
+  --gradient-accent: linear-gradient(to right, oklch(0.78 0.18 140) 0%, oklch(0.78 0.18 165) 100%);
 }

@@ -38,6 +38,8 @@
   "main": "./index.js",
   "version": "1.0.0",
   "dependencies": {
+    "@expo-google-fonts/caesar-dressing": "^0.4.1",
+    "@expo-google-fonts/xanh-mono": "^0.4.1",
     "@expo/metro-runtime": "~58.0.15",
     "@solana/kit": "^8.4.0",
     "@solana/transaction-confirmation": "^8.4.0",
@@ -47,6 +49,9 @@
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.13",
     "expo-dev-client": "~58.0.16",
+    "expo-font": "^58.0.12",
+    "expo-haptics": "^58.0.8",
+    "expo-linear-gradient": "^58.0.4",
     "expo-linking": "~58.0.14",
     "expo-router": "~58.0.27",
     "expo-status-bar": "~58.0.4",

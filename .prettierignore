@@ -11,4 +11,5 @@
 pnpm-lock.yaml
 .agents
 agent
+brand.md
 src/uniwind-types.d.ts
