@@ -1,4 +1,3 @@
-import { Text, View } from 'react-native'
 import type { RiskLevel } from '../api/types'
 import { Badge } from './ui/badge'
 import { cn } from '../utils/cn'
