@@ -1,0 +1,145 @@
+/**
+ * AEGIS error decoding — spec v2.1 §5B1: never show raw
+ * "Transaction simulation failed: custom program error: 0x1772". Every error
+ * maps to plain-English copy plus a concrete 1-tap recovery action.
+ * User cancellations are NOT errors (kind: 'cancelled') — no toast, no alarm.
+ */
+
+export interface DecodedError {
+  kind: 'error' | 'cancelled' | 'rate_limited' | 'network'
+  title: string
+  message: string
+  action: { label: string; kind: 'retry' | 'faucet' | 'explorer' | 'policy' | 'none' }
+}
+
+interface Rule {
+  match: (message: string) => boolean
+  decode: (message: string) => DecodedError
+}
+
+const RETRY = { label: 'Retry', kind: 'retry' } as const
+const FAUCET = { label: 'Open faucet', kind: 'faucet' } as const
+
+/** Anchor error codes and MWA/wallet substrings → plain English + recovery. */
+const RULES: Rule[] = [
+  {
+    // MWA / wallet-adapter cancellation — a state change, not an error.
+    match: (m) => /user\s*(declined|rejected|cancelled|canceled)|ERROR_USER_DECLINED|wallet.*denied/i.test(m),
+    decode: () => ({
+      kind: 'cancelled',
+      title: 'Declined in wallet',
+      message: 'You cancelled the request in your wallet. Nothing was sent.',
+      action: { label: 'Try again', kind: 'retry' },
+    }),
+  },
+  {
+    match: (m) => /insufficient.{0,24}(lamport|balance|funds)|rent/i.test(m),
+    decode: () => ({
+      kind: 'error',
+      title: 'Not enough SOL',
+      message: 'Your wallet needs SOL to cover transaction fees and account rent on Solana.',
+      action: FAUCET,
+    }),
+  },
+  {
+    match: (m) => /blockhash|block hash/i.test(m),
+    decode: () => ({
+      kind: 'network',
+      title: 'Transaction expired',
+      message: 'The network discarded the transaction before it landed. This is usually transient.',
+      action: RETRY,
+    }),
+  },
+  {
+    match: (m) => /429|rate.?limit/i.test(m),
+    decode: () => ({
+      kind: 'rate_limited',
+      title: 'Data rate-limited',
+      message:
+        'Market data providers are throttling requests. We show real data only — no placeholders — so give it a few seconds.',
+      action: RETRY,
+    }),
+  },
+  {
+    match: (m) => /503|coingecko_unavailable/i.test(m),
+    decode: () => ({
+      kind: 'rate_limited',
+      title: 'Risk data unavailable',
+      message: 'CoinGecko could not be reached. The vault fails closed — swaps stay blocked until live data returns.',
+      action: RETRY,
+    }),
+  },
+  {
+    match: (m) => /network|fetch|timeout|econnrefused|aborted|offline/i.test(m),
+    decode: () => ({
+      kind: 'network',
+      title: 'Connection problem',
+      message: 'We couldn’t reach the network. Check your connection and try again.',
+      action: RETRY,
+    }),
+  },
+  {
+    match: (m) => /hardwarebiometricrequired/i.test(m),
+    decode: () => ({
+      kind: 'error',
+      title: 'Hardware approval required',
+      message: 'The autonomous attempt was blocked onchain. Your fingerprint can co-sign it if you approve.',
+      action: { label: 'Review request', kind: 'policy' },
+    }),
+  },
+  {
+    match: (m) => /invalidnonce|nonce/i.test(m),
+    decode: () => ({
+      kind: 'error',
+      title: 'Stale request',
+      message: 'This exact request was already used. Replayed intents are rejected by the vault.',
+      action: RETRY,
+    }),
+  },
+  {
+    match: (m) => /slippage|minimum|under.?filled|skim/i.test(m),
+    decode: () => ({
+      kind: 'error',
+      title: 'Swap protection triggered',
+      message:
+        'The transaction would have delivered less than the guaranteed minimum. It reverted atomically — funds stayed in the vault.',
+      action: { label: 'Review policy', kind: 'policy' },
+    }),
+  },
+]
+
+/** Known Anchor program error numbers can be appended here as the program lands. */
+const KNOWN_CODE_TITLES: Record<number, { title: string; message: string }> = {}
+
+export function decodeError(error: unknown): DecodedError {
+  const raw = extractMessage(error)
+  for (const rule of RULES) {
+    if (rule.match(raw)) return rule.decode(raw)
+  }
+  const codeMatch = raw.match(/custom program error: 0x([0-9a-f]+)/i) ?? raw.match(/Error Code: (\d+)/i)
+  if (codeMatch) {
+    const code = codeMatch[1].length > 2 ? parseInt(codeMatch[1], 10) : parseInt(codeMatch[1], 16)
+    const known = KNOWN_CODE_TITLES[code]
+    if (known) return { kind: 'error', title: known.title, message: known.message, action: RETRY }
+    return {
+      kind: 'error',
+      title: 'Transaction reverted onchain',
+      message: `Program error code ${code}. The vault rejected the transaction and nothing moved.`,
+      action: RETRY,
+    }
+  }
+  return {
+    kind: 'error',
+    title: 'Something went wrong',
+    message:
+      raw.length > 0 && raw.length < 140 ? raw : 'An unexpected error occurred. Nothing moved without your approval.',
+    action: RETRY,
+  }
+}
+
+function extractMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (error && typeof error === 'object' && 'message' in error) return String((error as { message: unknown }).message)
+  if (typeof error === 'string' && error.trim().length > 0) return error
+  return ''
+}
