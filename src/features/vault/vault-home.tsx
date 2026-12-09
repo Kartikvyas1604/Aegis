@@ -1,6 +1,6 @@
 import { openURL } from 'expo-linking'
 import { RefreshCw, SlidersHorizontal, Waves } from 'lucide-react-native'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Text, View } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCSSVariable } from 'uniwind'
@@ -16,9 +16,9 @@ import { ErrorState } from '../../components/ui/states'
 import { FormattedNumber } from '../../components/ui/formatted-number'
 import { Skeleton } from '../../components/ui/skeleton'
 import { HardCapMeter } from '../../components/hard-cap-meter'
-import { proxyClient } from '../../api/proxyClient'
 import { haptics } from '../../theme/tokens'
 import { cssColorToRgba } from '../../utils/css-color'
+import { useQuotePriceUsd } from './use-quote-price'
 import { VaultHero } from './vault-hero'
 import { useVaultQuery } from './use-vault-query'
 import { useSeekerCheck } from '../seeker/use-seeker-check'
@@ -58,32 +58,13 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
   }, [])
   const vaultQuery = useVaultQuery()
   const vault = vaultQuery.data
+  const quoteMintStr = quoteMint?.toString() ?? null
+  const canPrice = programConfigured && quoteMint != null && !!vault?.exists && vault.quoteRaw != null
+  const quotePriceQuery = useQuotePriceUsd(quoteMintStr, canPrice)
 
   /** Live CoinGecko USD value of the vault quote balance via aegis-proxy. */
-  const [proxyPriceUsd, setProxyPriceUsd] = useState<number | null>(null)
-  const vaultUsd = useMemo(() => {
-    if (proxyPriceUsd == null || vault?.quoteRaw == null) return null
-    return proxyPriceUsd * Number(vault.quoteRaw)
-  }, [proxyPriceUsd, vault?.quoteRaw])
-
-  // Fetch the quote price only when both the mint and the vault are live.
-  const canPrice = programConfigured && quoteMint != null && !!vault?.exists && vault.quoteRaw != null
-  useEffect(() => {
-    if (!canPrice || !quoteMint) return
-    let cancelled = false
-    proxyClient
-      .tokenRisk(quoteMint)
-      .then((report) => {
-        if (!cancelled) setProxyPriceUsd(report.priceUsd)
-      })
-      .catch(() => {
-        // No price — the balance stays honest, no USD invented.
-        if (!cancelled) setProxyPriceUsd(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [canPrice, quoteMint])
+  const vaultUsd =
+    quotePriceQuery.data != null && vault?.quoteRaw != null ? quotePriceQuery.data * Number(vault.quoteRaw) : null
 
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
   const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
