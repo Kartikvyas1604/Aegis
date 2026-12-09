@@ -97,6 +97,8 @@ export function Button({
         ACTIVE_CLASSES[variant],
         SIZE_CLASSES[size],
         inactive && 'opacity-40',
+        // Visible focus ring for D-pad/keyboard users (3:1+ against bg).
+        'focus:outline-2 focus:outline-ring focus:outline-offset-2',
         className,
       )}
       style={style}

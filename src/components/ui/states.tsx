@@ -95,7 +95,7 @@ export function EmptyState({ icon: Icon, title, message, actionLabel, onAction, 
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
           onPress={onAction}
-          className="min-h-11 justify-center rounded-lg border border-border px-4 active:bg-muted"
+          className="min-h-11 justify-center rounded-lg border border-border px-4 focus:outline-2 focus:outline-ring active:bg-muted"
         >
           <Text className="text-sm font-body text-foreground">{actionLabel}</Text>
         </Pressable>

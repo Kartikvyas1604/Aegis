@@ -41,7 +41,8 @@ export default function Layout() {
         render={({ selectedNetwork }) => (
           <MobileWalletProvider cluster={selectedNetwork} identity={identity}>
             <View className="flex-1 bg-background">
-              <StatusBar style="light" />
+              {/* Follows the system theme so both Chromium modes render right */}
+              <StatusBar style="auto" />
               <Slot />
               {/* Biometric co-sign overlay — pops over any screen */}
               <CoSignHost />

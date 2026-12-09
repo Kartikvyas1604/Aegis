@@ -72,7 +72,10 @@ export function TxProofCard({ event, onPress, className }: TxProofCardProps) {
         // Spec §5B4: every proof opens the real Explorer/Solscan.
         void openURL(`https://explorer.solana.com/tx/${event.txSig}`)
       }}
-      className={cn('min-h-11 rounded-xl border border-border bg-card p-3.5 active:bg-accent', className)}
+      className={cn(
+        'min-h-11 rounded-xl border border-border bg-card p-3.5 focus:outline-2 focus:outline-ring active:bg-accent',
+        className,
+      )}
     >
       {body}
     </Pressable>

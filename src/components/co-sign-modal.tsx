@@ -3,7 +3,13 @@ import { Fingerprint, ShieldX } from 'lucide-react-native'
 import { useEffect, useMemo, useState } from 'react'
 import { Modal, Pressable, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated'
 import { RiskBadge } from './risk-badge'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
@@ -54,11 +60,18 @@ export function CoSignModal({
 
   const slide = useSharedValue(64)
   const backdrop = useSharedValue(0)
+  const reduceMotion = useReducedMotion()
 
   useEffect(() => {
+    if (reduceMotion) {
+      // Reduce motion: appear in place, no spring travel.
+      slide.value = 0
+      backdrop.value = 1
+      return
+    }
     slide.value = withSpring(0, SHEET_SPRING)
     backdrop.value = withTiming(1, { duration: 180 })
-  }, [slide, backdrop])
+  }, [slide, backdrop, reduceMotion])
 
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: slide.value }] }))
   const backdropStyle = useAnimatedStyle(() => ({ opacity: backdrop.value }))

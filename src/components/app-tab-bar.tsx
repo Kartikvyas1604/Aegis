@@ -45,7 +45,7 @@ export function AppTabBar() {
             accessibilityState={{ selected: active }}
             accessibilityLabel={tab.label}
             onPress={() => router.replace(tab.route as never)}
-            className="min-h-12 flex-1 items-center justify-center gap-0.5 rounded-lg active:bg-muted"
+            className="min-h-12 flex-1 items-center justify-center gap-0.5 rounded-lg focus:outline-2 focus:outline-ring active:bg-muted"
           >
             <Icon size={20} color={color} aria-hidden />
             <Text
