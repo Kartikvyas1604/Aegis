@@ -9,7 +9,7 @@ export interface DecodedError {
   kind: 'error' | 'cancelled' | 'rate_limited' | 'network'
   title: string
   message: string
-  action: { label: string; kind: 'retry' | 'faucet' | 'explorer' | 'policy' | 'none' }
+  action: { label: string; kind: ActionKind }
 }
 
 interface Rule {
@@ -19,6 +19,7 @@ interface Rule {
 
 const RETRY = { label: 'Retry', kind: 'retry' } as const
 const FAUCET = { label: 'Open faucet', kind: 'faucet' } as const
+type ActionKind = 'retry' | 'faucet' | 'explorer' | 'policy' | 'none'
 
 /** Anchor error codes and MWA/wallet substrings → plain English + recovery. */
 const RULES: Rule[] = [
@@ -104,6 +105,26 @@ const RULES: Rule[] = [
       message:
         'The transaction would have delivered less than the guaranteed minimum. It reverted atomically — funds stayed in the vault.',
       action: { label: 'Review policy', kind: 'policy' },
+    }),
+  },
+  {
+    match: (m) => /AegisVault program address is not configured/i.test(m),
+    decode: () => ({
+      kind: 'error',
+      title: 'Vault program not linked',
+      message:
+        'This build has no AegisVault program address set. Deploy the program (GATE 2) and add EXPO_PUBLIC_AEGIS_VAULT_PROGRAM_ID to your .env.',
+      action: { label: 'Check setup', kind: 'none' },
+    }),
+  },
+  {
+    match: (m) => /Hardware signer is not available/i.test(m),
+    decode: () => ({
+      kind: 'error',
+      title: 'Hardware chip unavailable',
+      message:
+        'This build is missing the Secp256r1Module (GATE 4). No signature was fabricated — the request stays pending until the native module ships.',
+      action: { label: 'Back', kind: 'none' },
     }),
   },
 ]
