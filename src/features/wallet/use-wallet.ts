@@ -1,4 +1,4 @@
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useMobileWallet } from '../../solana/mwa'
 
 /**
  * Thin AEGIS wrapper over the wallet-ui kit hook — connected state as a plain

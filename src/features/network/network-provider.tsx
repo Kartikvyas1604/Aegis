@@ -1,4 +1,4 @@
-import { SolanaCluster, SolanaClusterId } from '@wallet-ui/react-native-kit'
+import { SolanaCluster, SolanaClusterId } from '../../solana/mwa'
 import { createContext, ReactNode, useMemo, useState } from 'react'
 
 export interface NetworkProviderContextValue {

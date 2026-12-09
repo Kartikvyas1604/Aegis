@@ -1,0 +1,65 @@
+/**
+ * iOS build of the wallet contract. `@solana-mobile/mobile-wallet-adapter-protocol`
+ * only ships an Android native module (`android/`, no `ios/`) while its JS calls
+ * `TurboModuleRegistry.getEnforcing('SolanaMobileWalletAdapter')` at import time —
+ * so importing the kit on iOS aborts the JS bundle. MWA is Android-only at runtime
+ * (AGENTS.md rule 1: NATIVE ANDROID ONLY), so this platform file provides:
+ *
+ *  - the REAL pure-JS cluster factories (from @wallet-ui/core, no native deps)
+ *  - a wallet hook whose wallet actions throw an honest platform error when
+ *    actually used (never at import), so data hooks stay account-gated and
+ *    the app renders normally with real RPC-driven states.
+ *
+ * Type-only imports below are erased at bundle time — the iOS bundle contains
+ * zero references to the MWA native module.
+ */
+import type * as RealMwa from '@wallet-ui/react-native-kit'
+import type { AppIdentity } from '@solana-mobile/mobile-wallet-adapter-protocol'
+import type { ReactNode } from 'react'
+import { createSolanaDevnet, createSolanaLocalnet, type SolanaCluster, type SolanaClusterId } from '@wallet-ui/core'
+
+export type { AppIdentity, SolanaCluster, SolanaClusterId }
+
+export { createSolanaDevnet, createSolanaLocalnet }
+
+const WALLET_UNAVAILABLE =
+  'Mobile Wallet Adapter has no iOS runtime (AGENTS.md rule 1: native Android only). Run AEGIS on Android or an Android emulator with the Fake Wallet.'
+
+type UseMobileWallet = typeof RealMwa.useMobileWallet
+
+/**
+ * Renders children without an MWA session. Wallet-dependent features surface
+ * their real states (account-gated queries never fire; connect actions fail
+ * with the platform explanation above).
+ */
+export function MobileWalletProvider({ children }: { cluster?: unknown; identity?: AppIdentity; children: ReactNode }) {
+  return children
+}
+
+export function useMobileWallet(..._args: Parameters<UseMobileWallet>): ReturnType<UseMobileWallet> {
+  const unavailable = (): never => {
+    throw new Error(WALLET_UNAVAILABLE)
+  }
+  return {
+    account: undefined,
+    accounts: null,
+    connect: unavailable,
+    connectAnd: unavailable,
+    deauthorizeSession: unavailable,
+    disconnect: async () => {},
+    getTransactionSigner: unavailable,
+    sendTransaction: unavailable,
+    sendTransactions: unavailable,
+    signAndSendTransaction: unavailable,
+    signAndSendTransactions: unavailable,
+    signIn: unavailable,
+    signMessage: unavailable,
+    signMessages: unavailable,
+    signTransaction: unavailable,
+    signTransactions: unavailable,
+    chain: 'solana:devnet',
+    identity: { name: 'aegis' },
+    client: undefined,
+    store: undefined,
+  } as unknown as ReturnType<UseMobileWallet>
+}
