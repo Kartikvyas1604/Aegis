@@ -42,6 +42,7 @@
     "@expo-google-fonts/caesar-dressing": "^0.4.1",
     "@expo-google-fonts/xanh-mono": "^0.4.1",
     "@expo/metro-runtime": "~58.0.15",
+    "@react-native-community/slider": "5.2.1",
     "@solana/kit": "^8.4.0",
     "@solana/transaction-confirmation": "^8.4.0",
     "@tanstack/react-query": "^5.90.7",
