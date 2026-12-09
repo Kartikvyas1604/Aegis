@@ -1,4 +1,4 @@
-import { useMobileWallet } from '../../../node_modules/@wallet-ui/react-native-kit/dist/types'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
 /**
  * Thin AEGIS wrapper over the wallet-ui kit hook — connected state as a plain

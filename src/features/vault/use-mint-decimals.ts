@@ -1,4 +1,4 @@
-import { address, type Rpc, type SolanaRpcApi } from '../../../node_modules/@solana/kit/dist/types'
+import { address, type Rpc, type SolanaRpcApi } from '@solana/kit'
 import { useQuery } from '@tanstack/react-query'
 import { useWallet } from '../wallet/use-wallet'
 

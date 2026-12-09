@@ -3,7 +3,7 @@ import {
   type Address,
   type Rpc,
   type SolanaRpcApi,
-} from '../../../node_modules/@solana/kit/dist/types'
+} from '@solana/kit'
 import { useQuery } from '@tanstack/react-query'
 import { useWallet } from '../wallet/use-wallet'
 import { findVaultPda, getQuoteMint, VaultProgramNotConfiguredError } from './vault-addresses'

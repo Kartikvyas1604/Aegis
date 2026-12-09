@@ -4,7 +4,7 @@ import {
   getProgramDerivedAddress,
   getUtf8Encoder,
   type Address,
-} from '../../../node_modules/@solana/kit/dist/types'
+} from '@solana/kit'
 import { getExpoPublicEnvVariable } from '../../utils/env'
 
 /**

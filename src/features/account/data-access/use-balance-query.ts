@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMobileWallet } from '../../../../node_modules/@wallet-ui/react-native-kit/dist/types'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
 // The connected wallet's balance in lamports.
 export function useBalanceQuery() {

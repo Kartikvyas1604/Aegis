@@ -1,4 +1,4 @@
-import { address, type Address } from '../../../node_modules/@solana/kit/dist/types'
+import { address, type Address } from '@solana/kit'
 import { getExpoPublicEnvVariable } from '../../utils/env'
 
 /**

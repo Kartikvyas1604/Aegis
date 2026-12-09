@@ -12,7 +12,7 @@ import {
   createSolanaDevnet,
   createSolanaLocalnet,
   MobileWalletProvider,
-} from '../../node_modules/@wallet-ui/react-native-kit/dist/types'
+} from '@wallet-ui/react-native-kit'
 import { CoSignHost } from '../components/cosign-host'
 import { NetworkProvider } from '../features/network/network-provider'
 
