@@ -30,7 +30,6 @@ const SAVED_BASELINE = {
  * save succeeds — the CTA is honest about GATE 2.
  */
 export function PolicyScreen() {
-  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
   const trackColor = cssColorToRgba(String(useCSSVariable('--color-muted') ?? ''))
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
   const successColor = cssColorToRgba(String(useCSSVariable('--color-success') ?? ''))

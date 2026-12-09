@@ -1,5 +1,4 @@
 import { Text, View } from 'react-native'
-import { useCSSVariable } from 'uniwind'
 import { OhlcvSparkline } from '../../components/ohlcv-sparkline'
 import { RiskBadge } from '../../components/risk-badge'
 import { Badge } from '../../components/ui/badge'
