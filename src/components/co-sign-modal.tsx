@@ -43,7 +43,6 @@ export function CoSignModal({
 }: CoSignModalProps) {
   const hardwareColor = cssColorToRgba(String(useCSSVariable('--color-hardware') ?? ''))
   const dangerColor = cssColorToRgba(String(useCSSVariable('--color-danger') ?? ''))
-  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
   const decimals = useMintDecimals(challenge.targetMint)
   const [now, setNow] = useState(() => Date.now())
 
@@ -187,7 +186,7 @@ export function CoSignModal({
             <Button variant="secondary" size="lg" label="Reject attack" onPress={onReject} />
           </View>
           <Text className="mt-2 text-center text-xs font-body text-muted-foreground">
-            Rejecting marks the request REJECTED in the proxy and stops the agent's retry loop.
+            Rejecting marks the request REJECTED in the proxy and stops the agent&rsquo;s retry loop.
           </Text>
         </Animated.View>
       </View>
