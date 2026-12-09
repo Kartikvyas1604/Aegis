@@ -4,7 +4,7 @@ import { useCSSVariable } from 'uniwind'
 import { cn } from '../../utils/cn'
 import { cssColorToRgba } from '../../utils/css-color'
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'hardware'
 type Size = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASSES: Record<Variant, string> = {
@@ -12,6 +12,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
   secondary: 'border border-border bg-transparent text-foreground',
   danger: 'bg-destructive text-destructive-foreground',
   ghost: 'bg-transparent text-foreground',
+  hardware: 'bg-hardware text-primary-foreground',
 }
 
 const ACTIVE_CLASSES: Record<Variant, string> = {
@@ -19,6 +20,7 @@ const ACTIVE_CLASSES: Record<Variant, string> = {
   secondary: 'active:bg-muted',
   danger: 'active:bg-destructive/85',
   ghost: 'active:bg-muted',
+  hardware: 'active:bg-hardware/85',
 }
 
 const SIZE_CLASSES: Record<Size, string> = {
@@ -33,6 +35,7 @@ const SPINNER_VARIANT_COLOR: Record<Variant, string> = {
   secondary: '--color-foreground',
   danger: '--color-destructive-foreground',
   ghost: '--color-foreground',
+  hardware: '--color-primary-foreground',
 }
 
 const LABEL_CLASSES: Record<Variant, string> = {
@@ -40,6 +43,7 @@ const LABEL_CLASSES: Record<Variant, string> = {
   secondary: 'text-foreground',
   danger: 'text-destructive-foreground',
   ghost: 'text-foreground',
+  hardware: 'text-primary-foreground',
 }
 
 export interface ButtonProps {

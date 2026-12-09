@@ -7,10 +7,9 @@ export type RiskBadgeKind = 'mint' | 'freeze' | 'honeypot' | 'level'
 export interface RiskBadgeProps {
   kind: RiskBadgeKind
   /** Current flag state from the live CoinGecko report. */
-  active: boolean
+  active?: boolean
   /** For kind='level', the proxy's derived verdict. */
   level?: RiskLevel
-  /** For kind='mint'/'freeze', false means the authority was renounced. */
   className?: string
 }
 
