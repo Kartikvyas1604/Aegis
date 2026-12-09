@@ -108,6 +108,16 @@ const RULES: Rule[] = [
     }),
   },
   {
+    match: (m) => /VaultClientPendingError|program client is pending/i.test(m),
+    decode: () => ({
+      kind: 'error',
+      title: 'Vault program client pending',
+      message:
+        'The AegisVault instruction builders are generated from the IDL in GATE 2 (anchor build + codama). Until then nothing can be signed or sent.',
+      action: { label: 'Back', kind: 'none' },
+    }),
+  },
+  {
     match: (m) => /AegisVault program address is not configured/i.test(m),
     decode: () => ({
       kind: 'error',
