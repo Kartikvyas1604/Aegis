@@ -6,8 +6,9 @@
     "web": {
       "output": "static"
     },
-    "name": "aegis",
+    "name": "AEGIS",
     "slug": "aegis",
+    "description": "Non-custodial hardware-enclave transaction firewall for Solana wallets and autonomous AI trading agents, gated by live CoinGecko data.",
     "android": {
       "package": "com.anonymous.aegis"
     },

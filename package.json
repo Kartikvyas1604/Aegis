@@ -24,8 +24,8 @@
     "web": "expo start --web",
     "test": "vitest run"
   },
-  "displayName": "Expo Kit Anchor example",
-  "description": "A template for building a Solana mobile app with Expo, React Native, Solana Kit, Anchor, and Uniwind.",
+  "displayName": "AEGIS",
+  "description": "Non-custodial hardware-enclave (secp256r1) transaction firewall for Solana wallets and autonomous AI trading agents, gated by CoinGecko Analyst data.",
   "usecase": "Mobile",
   "keywords": [
     "anchor",

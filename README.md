@@ -1,105 +1,73 @@
-# aegis
+# AEGIS
 
-This is an [Expo](https://expo.dev) project pre-configured with an [Anchor](https://www.anchor-lang.com/) program, [Uniwind](https://uniwind.dev/) for styling, and Solana libraries.
+Non-custodial, hardware-enclave (`secp256r1`) **transaction firewall** for Solana wallets and autonomous AI trading agents — dynamically gated by **CoinGecko Analyst API** live market, liquidity, holder and token-security data.
 
-## Technologies
+> Target event: Long Tail — Seeker Mobile Apps with CoinGecko Data. Product spec: `agent/AGENTS.md` (v2.1).
 
-- [Anchor](https://www.anchor-lang.com/) (Solana program framework)
-- [Expo](https://expo.dev)
-- [Uniwind](https://uniwind.dev/) (Tailwind CSS for React Native)
-- [@solana/kit](https://www.solanakit.com/)
-- [@wallet-ui/react-native-kit](https://wallet-ui.dev/)
+## What this repository is (frontend phase)
 
-## Get started
+This repo currently contains the **AEGIS mobile app** (native Android via React Native/Expo — `npx solana-mobile@latest` scaffold) with the full product UI/UX layer:
 
-1. Install dependencies
+| Surface | What it does |
+|---|---|
+| **Vault home (`/`)** | Glow hero card with live vault status (not-linked → not-initialized → armed), CoinGecko-priced USD value, hourly hard-cap meter, wallet balance, Seeker SGT hardware badge |
+| **Onboarding (`/onboarding`)** | 3-step stepper: Connect MWA → Seeker SGT hardware check → Deploy & fund vault — with real faucet/airdrop recovery for zero-SOL wallets |
+| **Policy (`/policy`)** | Three guardrail sliders + mint/freeze block toggles with a sticky "Save Policy Onchain" CTA, and the CoinGecko risk scanner (paste any CA → live price, OHLCV sparkline, liquidity, top-10 concentration, GT score, authority pills) |
+| **Activity (`/activity`)** | Live agent feed (green = safe swap, red = blocked attack, violet = hardware co-sign) with one-tap Explorer proofs, plus **Trigger Live Agent Trade** |
+| **CoSign overlay** | Full-screen biometric hardware approval: what the bot tried (real failed tx link), why Solana blocked it (live CoinGecko flags), live expiry countdown, violet `secp256r1` co-sign vs reject |
 
-   ```bash
-   npm install
-   ```
+### Zero-simulation guarantee
 
-2. Start the app
+Every screen renders **real state only**: real RPC reads, real MWA signing, real proxy HTTP/WS calls, real decoded errors with 1-tap recovery (faucet deep links, retry). There are no fake balances, no `setTimeout` confirmations, no mock hashes. Where a downstream piece is pending (GATE 2 vault program IDL, GATE 4 `Secp256r1Module.kt`), the UI states exactly that and fails closed.
 
-This steps builds the dependencies for the development client.
+## Run it
 
-```bash
-npm run android
+```sh
+pnpm install
+cp .env.example .env       # EXPO_PUBLIC_PROXY_URL, EXPO_PUBLIC_SOLANA_RPC, program ids
+pnpm dev                   # expo start --dev-client
+pnpm android               # build + run on Android emulator (Fake Wallet works)
 ```
 
-In the output, you'll find options to open the app in a:
+| Env (aegis-app/.env) | Purpose |
+|---|---|
+| `EXPO_PUBLIC_PROXY_URL` | Base URL of the running `aegis-proxy` (risk data + co-sign relay) |
+| `EXPO_PUBLIC_AEGIS_VAULT_PROGRAM_ID` | Deployed `aegis_vault` program (GATE 2) — binds the vault PDA everywhere |
+| `EXPO_PUBLIC_QUOTE_MINT` | Vault quote mint on devnet (unset = native SOL) |
+| `EXPO_PUBLIC_SEEKER_SGT_MINT` | Seeker Genesis Token mint for the hardware badge check |
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+**The CoinGecko API key never lives in the app** — it stays in `aegis-proxy/.env` only (repo rule 2).
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Architecture
 
-## The Anchor program
-
-The `anchor` directory contains a Solana program called `hello_world`, scaffolded with the [Anchor CLI](https://www.anchor-lang.com/docs/references/cli). It's a small counter where every wallet gets its own counter account, derived from the wallet address (`seeds = [b"counter", wallet]`) — use it as the starting point for your own program: search for `hello_world` (and `HelloWorld`/`helloWorld`) to find everything to rename.
-
-Working on the program requires the [Rust](https://www.rust-lang.org/tools/install), [Solana](https://solana.com/docs/intro/installation), and [Anchor](https://www.anchor-lang.com/docs/installation) toolchains.
-
-1. Generate a program keypair and sync the program ID
-
-   The program ID in the source is a placeholder. This generates your own keypair, syncs it into `Anchor.toml` and `declare_id!`, rebuilds the program so the IDL carries the new address, and regenerates the TypeScript client from it:
-
-   ```bash
-   npm run anchor:setup
-   ```
-
-2. Build and test the program
-
-   ```bash
-   npm run anchor:test
-   ```
-
-   This builds the program, spins up a local validator, deploys, and runs the [Vitest](https://vitest.dev/) tests in `anchor/tests`.
-
-### The generated TypeScript client
-
-The app talks to the program through a fully typed client generated by [Codama](https://github.com/codama-idl/codama) from the program's IDL. It lives in `anchor/src/client/js/generated` and only depends on `@solana/kit`. Import it anywhere in the app via the `@project/anchor` alias:
-
-```ts
-import { fetchCounter, getIncrementInstructionAsync, HELLO_WORLD_PROGRAM_ADDRESS } from '@project/anchor'
+```
+src/
+├── api/            proxyClient.ts (typed REST + auto-reconnecting WS), types.ts (shared DTOs)
+├── theme/          tokens.ts (severity system, haptics map, springs)
+├── utils/          format.ts (crypto number spec), decode-error.ts, css-color.ts
+├── components/     ui/ primitives, RiskBadge, OhlcvSparkline, TxProofCard, CoSignModal, AppShell
+├── features/       wallet · vault · policy · activity · cosign · seeker · onboarding (data-access pattern)
+└── app/            expo-router routes + root providers
 ```
 
-After changing the program, rebuild the IDL and regenerate the client:
+- **Design system:** `brand.md` (Chromium palette, Caesar Dressing + Xanh Mono, WCAG AA verified) → `src/global.css` uniwind theme variables. Colors are single-sourced; components use `bg-background`-style tokens only.
+- **Numbers:** `src/utils/format.ts` implements the crypto display spec — dynamic decimals from token price, zero-subscript micro values (`0.0₄58`) with expanded accessibility labels, K/M/B/T, tiny markers, no scientific notation, tabular numerals everywhere.
+- **State:** TanStack Query for every data source; optimistic nothing — money UIs stay strictly real.
 
-```bash
-npm run anchor:build
-npm run codama:js
+## Quality gates
+
+```sh
+pnpm tsc --noEmit   # strict TypeScript, zero any
+pnpm test           # vitest — 18 number-formatting spec cases
+pnpm lint:check     # expo lint (react-compiler + a11y rules)
 ```
 
-Add hand-written wrappers around the generated code in `anchor/src/client/js/index.ts` — the `generated` directory is overwritten on every run.
+## Roadmap (spec gates)
 
-### Using the program from the app
+- **GATE 2** — Anchor `aegis_vault` + `aegis_devnet_amm` programs & adversarial tests → set `EXPO_PUBLIC_AEGIS_VAULT_PROGRAM_ID`, codegen binds the UI automatically
+- **GATE 4** — `Secp256r1Module.kt` (AndroidKeyStore P-256) → hardware co-sign button goes live end-to-end
+- **GATE 5** — `aegis-proxy` + `aegis-agent` → the relay, live CoinGecko attestations and the agent loop
 
-The home screen includes a counter feature (`src/features/counter`) that talks to the program through the generated client and Mobile Wallet Adapter. Each connected wallet initializes and increments its own counter. The app connects to devnet, so deploy the program there before using it:
+## How CoinGecko API is used
 
-```bash
-npm run anchor:deploy:devnet
-```
-
-Your deploy wallet needs devnet SOL — get some from [faucet.solana.com](https://faucet.solana.com). The wallet in the app needs a small amount of devnet SOL too, to pay for the counter account and transaction fees.
-
-### Develop against localnet
-
-For a faster loop you can run everything against a local validator, forwarded to your device over adb:
-
-1. Start the localnet and keep it running: `npx solana-mobile localnet`
-2. Deploy the program to it: `npm run anchor:deploy:localnet`
-3. Switch the network to Localnet with the selector in the app
-4. Connect your wallet and tap Request Airdrop to fund it
-
-Two things to know: localnet needs a debug build — `npm run android` makes one, and Android debug builds allow the cleartext `http://localhost` endpoint while release builds only talk HTTPS. And the regular Seeker wallet only signs for public clusters, so signing on localnet requires a localnet-capable wallet such as [fakewallet](https://github.com/solana-mobile/mobile-wallet-adapter/tree/main/android/fakewallet).
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Uniwind documentation](https://uniwind.dev/): Learn how to style your app with Tailwind CSS.
-- [Anchor documentation](https://www.anchor-lang.com/docs): Learn how to build Solana programs with Anchor.
-- [Solana documentation](https://solana.com/docs): Learn how to build on Solana.
+Live token price, 24h change, OHLCV sparkline candles, pool liquidity, top-10 holder concentration, GT score, mint/freeze authority + honeypot flags — surfaced in the Token Intelligence card, the vault USD value and every co-sign decision. Attestations older than 30 seconds fail closed. Attribution ("Data powered by CoinGecko API") is rendered on every data-bearing screen.
