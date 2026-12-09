@@ -1,7 +1,7 @@
 import { openURL } from 'expo-linking'
 import { RefreshCw, SlidersHorizontal, Waves } from 'lucide-react-native'
 import { useMemo } from 'react'
-import { Text, View } from 'react-native'
+import { ScrollView, Text, View } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCSSVariable } from 'uniwind'
 import { useNetwork } from '../network/use-network'
@@ -78,111 +78,113 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
 
   return (
     <View className="flex-1">
-      {/* Header: wordmark + network chip + wallet chip */}
+      {/* Header: wordmark + network chip, then the wallet chip on its own row */}
       <View className="px-4 pb-1 pt-3">
         <View className="flex-row items-center justify-between">
           <Text className="text-2xl font-display tracking-wide text-foreground" accessibilityLabel="AEGIS">
             AEGIS
           </Text>
-          <View className="flex-row items-center gap-2">
-            <Badge severity={selectedNetwork.label === 'Devnet' ? 'warning' : 'safe'} label={selectedNetwork.label} />
-            {address ? <AddressChip address={address} label="Wallet" showExplorer={false} /> : null}
-          </View>
+          <Badge severity={selectedNetwork.label === 'Devnet' ? 'warning' : 'safe'} label={selectedNetwork.label} />
         </View>
+        {address ? <AddressChip address={address} label="Wallet" showExplorer={false} className="mt-1" /> : null}
       </View>
 
-      <View className="px-4 pb-6 pt-1">
-        {/* Seeker hardware badge — only when the real SGT check verifies */}
-        {seekerCheck.data?.verified ? (
-          <View className="mb-3 flex-row items-center gap-2 rounded-xl border border-hardware/30 bg-hardware/10 px-3 py-2">
-            <Text className="text-xs font-body tracking-wide text-hardware">Seeker SGT Verified — Priority Guard</Text>
-          </View>
-        ) : null}
-
-        {/* Hero */}
-        {!programConfigured ? (
-          <Card className="mb-3">
-            <Text className="text-sm font-body text-foreground">Vault program not linked</Text>
-            <Text className="mt-1 text-xs font-body text-muted-foreground">
-              This build has no AegisVault program address. Deploy the Anchor program (GATE 2), then set
-              EXPO_PUBLIC_AEGIS_VAULT_PROGRAM_ID in .env — everything binds automatically.
-            </Text>
-          </Card>
-        ) : vaultQuery.isPending ? (
-          <Skeleton className="mb-3 h-40 rounded-xl" accessibilityLabel="Loading vault" />
-        ) : vaultQuery.isError ? (
-          <ErrorState error={vaultQuery.error} onRetry={() => void vaultQuery.refetch()} className="mb-3" />
-        ) : vault ? (
-          <VaultHero
-            vault={vault}
-            programConfigured={programConfigured}
-            quoteSymbol={vault.quoteMint ? 'USDC' : 'SOL'}
-            vaultUsd={vaultUsd}
-            onOpenExplorer={() => void openURL(getExplorerUrl(`address/${vault.address}`))}
-            className="mb-3"
-          />
-        ) : null}
-
-        {/* Hourly hard cap meter (data lands with GATE 2 policy decode) */}
-        {programConfigured ? (
-          <HardCapMeter value={null} max={null} symbol={quoteMint ? 'USDC' : 'SOL'} className="mb-3" />
-        ) : null}
-
-        {/* Wallet balance */}
-        <Card className="mb-3">
-          <View className="flex-row items-baseline justify-between">
-            <Text className="text-xs uppercase tracking-widest text-muted-foreground">Wallet balance</Text>
-            {balanceQuery.isFetching ? <RefreshCw size={12} color={mutedColor} aria-hidden /> : null}
-          </View>
-          {balanceQuery.isPending ? (
-            <Skeleton className="mt-2 h-6 w-28" accessibilityLabel="Loading wallet balance" />
-          ) : (
-            <FormattedNumber
-              value={balanceQuery.data != null ? Number(balanceQuery.data) / 1e9 : null}
-              type="token_amount"
-              context="detailed"
-              className="mt-1 text-xl"
-            />
-          )}
-          {balanceQuery.data === 0n ? (
-            <Text className="mt-1 text-xs font-body text-warning">
-              No SOL for fees. Use the faucet link on the Policy screen or during onboarding.
-            </Text>
+      <ScrollView showsVerticalScrollIndicator={false} className="flex-1" contentContainerStyle={{ paddingBottom: 8 }}>
+        <View className="px-4 pt-1">
+          {/* Seeker hardware badge — only when the real SGT check verifies */}
+          {seekerCheck.data?.verified ? (
+            <View className="mb-3 flex-row items-center gap-2 rounded-xl border border-hardware/30 bg-hardware/10 px-3 py-2">
+              <Text className="text-xs font-body tracking-wide text-hardware">
+                Seeker SGT Verified — Priority Guard
+              </Text>
+            </View>
           ) : null}
-        </Card>
 
-        {/* Quick actions */}
-        <View className="mb-3 flex-row gap-2">
-          <Button
-            variant="secondary"
-            label="Policy"
-            icon={<SlidersHorizontal size={16} color={primaryColor} aria-hidden />}
-            onPress={() => {
-              void haptics.light()
-              onOpenPolicy()
-            }}
-            className="flex-1"
-          />
-          <Button
-            variant="secondary"
-            label="Activity"
-            icon={<Waves size={16} color={primaryColor} aria-hidden />}
-            onPress={() => {
-              void haptics.light()
-              onOpenActivity()
-            }}
-            className="flex-1"
-          />
-          <Button
-            variant="secondary"
-            label="Refresh"
-            icon={<RefreshCw size={16} color={mutedColor} aria-hidden />}
-            onPress={refresh}
-          />
+          {/* Hero */}
+          {!programConfigured ? (
+            <Card className="mb-3">
+              <Text className="text-sm font-body text-foreground">Vault program not linked</Text>
+              <Text className="mt-1 text-xs font-body text-muted-foreground">
+                This build has no AegisVault program address. Deploy the Anchor program (GATE 2), then set
+                EXPO_PUBLIC_AEGIS_VAULT_PROGRAM_ID in .env — everything binds automatically.
+              </Text>
+            </Card>
+          ) : vaultQuery.isPending ? (
+            <Skeleton className="mb-3 h-40 rounded-xl" accessibilityLabel="Loading vault" />
+          ) : vaultQuery.isError ? (
+            <ErrorState error={vaultQuery.error} onRetry={() => void vaultQuery.refetch()} className="mb-3" />
+          ) : vault ? (
+            <VaultHero
+              vault={vault}
+              programConfigured={programConfigured}
+              quoteSymbol={vault.quoteMint ? 'USDC' : 'SOL'}
+              vaultUsd={vaultUsd}
+              onOpenExplorer={() => void openURL(getExplorerUrl(`address/${vault.address}`))}
+              className="mb-3"
+            />
+          ) : null}
+
+          {/* Hourly hard cap meter (data lands with GATE 2 policy decode) */}
+          {programConfigured ? (
+            <HardCapMeter value={null} max={null} symbol={quoteMint ? 'USDC' : 'SOL'} className="mb-3" />
+          ) : null}
+
+          {/* Wallet balance */}
+          <Card className="mb-3">
+            <View className="flex-row items-baseline justify-between">
+              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Wallet balance</Text>
+              {balanceQuery.isFetching ? <RefreshCw size={12} color={mutedColor} aria-hidden /> : null}
+            </View>
+            {balanceQuery.isPending ? (
+              <Skeleton className="mt-2 h-6 w-28" accessibilityLabel="Loading wallet balance" />
+            ) : (
+              <FormattedNumber
+                value={balanceQuery.data != null ? Number(balanceQuery.data) / 1e9 : null}
+                type="token_amount"
+                context="detailed"
+                className="mt-1 text-xl"
+              />
+            )}
+            {balanceQuery.data === 0n ? (
+              <Text className="mt-1 text-xs font-body text-warning">
+                No SOL for fees. Use the faucet link on the Policy screen or during onboarding.
+              </Text>
+            ) : null}
+          </Card>
+
+          {/* Quick actions */}
+          <View className="mb-3 flex-row gap-2">
+            <Button
+              variant="secondary"
+              label="Policy"
+              icon={<SlidersHorizontal size={16} color={primaryColor} aria-hidden />}
+              onPress={() => {
+                void haptics.light()
+                onOpenPolicy()
+              }}
+              className="flex-1"
+            />
+            <Button
+              variant="secondary"
+              label="Activity"
+              icon={<Waves size={16} color={primaryColor} aria-hidden />}
+              onPress={() => {
+                void haptics.light()
+                onOpenActivity()
+              }}
+              className="flex-1"
+            />
+            <Button
+              variant="secondary"
+              label="Refresh"
+              icon={<RefreshCw size={16} color={mutedColor} aria-hidden />}
+              onPress={refresh}
+            />
+          </View>
+
+          <Attribution className="pb-2" />
         </View>
-
-        <Attribution className="pb-2" />
-      </View>
+      </ScrollView>
     </View>
   )
 }

@@ -20,7 +20,8 @@ import { cn } from '../../utils/cn'
  * Live Agent Feed (spec §5B4): real persisted timeline + "Trigger Live Agent
  * Trade" panel so a solo judge can fire the full block → biometric-rescue
  * loop from this device. Green = safe autonomous, red = blocked, violet =
- * hardware co-signed.
+ * hardware co-signed. The FlatList owns the whole screen (header/footer
+ * included) so content of any length scrolls — nothing clips.
  */
 export function ActivityScreen() {
   const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
@@ -53,106 +54,107 @@ export function ActivityScreen() {
   }
 
   return (
-    <View className="flex-1">
-      <View className="px-4 pb-1 pt-3">
-        <Text className="text-2xl font-display tracking-wide text-foreground">Activity</Text>
-        <Text className="mt-0.5 text-xs font-body text-muted-foreground">
-          Every agent attempt, block, and hardware override — with onchain proof.
-        </Text>
-      </View>
+    <FlatList
+      data={events}
+      keyExtractor={(event) => event.id}
+      renderItem={({ item }) => <TxProofCard event={item} className={cn('mb-2')} />}
+      ListHeaderComponent={
+        <View className="px-4 pb-3 pt-3">
+          <Text className="text-2xl font-display tracking-wide text-foreground">Activity</Text>
+          <Text className="mt-0.5 text-xs font-body text-muted-foreground">
+            Every agent attempt, block, and hardware override — with onchain proof.
+          </Text>
 
-      <View className="px-4 pb-6">
-        {/* Trigger Live Agent Trade panel */}
-        <Card className="mb-3">
-          <View className="mb-2 flex-row items-center gap-2">
-            <Bot size={15} color={mutedColor} aria-hidden />
-            <Text className="text-xs uppercase tracking-widest text-muted-foreground">Trigger live agent trade</Text>
-          </View>
-          {!programConfigured ? (
-            <Text className="text-xs font-body text-muted-foreground">
-              Link the vault program (GATE 2) first — the agent trades against a deployed vault.
-            </Text>
-          ) : (
-            <>
-              <Text className="mb-2 text-xs font-body text-muted-foreground">
-                Fires a real onchain agent run through aegis-proxy. Safe token passes policy; risky token gets blocked
-                and wakes this phone for a fingerprint co-sign.
+          {/* Trigger Live Agent Trade panel */}
+          <Card className="mt-3">
+            <View className="mb-2 flex-row items-center gap-2">
+              <Bot size={15} color={mutedColor} aria-hidden />
+              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Trigger live agent trade</Text>
+            </View>
+            {!programConfigured ? (
+              <Text className="text-xs font-body text-muted-foreground">
+                Link the vault program (GATE 2) first — the agent trades against a deployed vault.
               </Text>
-              <View className="flex-row gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  label="Safe token"
-                  loading={runTrade.isPending}
-                  onPress={() => void trigger('safe')}
-                  className="flex-1"
-                />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  label="Risky token"
-                  icon={<Zap size={14} color={primaryColor} aria-hidden />}
-                  loading={runTrade.isPending}
-                  onPress={() => void trigger('risky')}
-                  className="flex-1"
-                />
-              </View>
-              {triggerError ? (
-                <ErrorState error={triggerError} onRetry={() => void trigger('risky')} className="mt-3" />
-              ) : null}
-              {runTrade.isSuccess && !triggerError ? (
-                <Text className="mt-2 text-xs font-body text-success">
-                  Agent dispatched. Watch this feed — proof lands here and on Explorer.
+            ) : (
+              <>
+                <Text className="mb-2 text-xs font-body text-muted-foreground">
+                  Fires a real onchain agent run through aegis-proxy. Safe token passes policy; risky token gets blocked
+                  and wakes this phone for a fingerprint co-sign.
                 </Text>
-              ) : null}
-            </>
+                <View className="flex-row gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    label="Safe token"
+                    loading={runTrade.isPending}
+                    onPress={() => void trigger('safe')}
+                    className="flex-1"
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    label="Risky token"
+                    icon={<Zap size={14} color={primaryColor} aria-hidden />}
+                    loading={runTrade.isPending}
+                    onPress={() => void trigger('risky')}
+                    className="flex-1"
+                  />
+                </View>
+                {triggerError ? (
+                  <ErrorState error={triggerError} onRetry={() => void trigger('risky')} className="mt-3" />
+                ) : null}
+                {runTrade.isSuccess && !triggerError ? (
+                  <Text className="mt-2 text-xs font-body text-success">
+                    Agent dispatched. Watch this feed — proof lands here and on Explorer.
+                  </Text>
+                ) : null}
+              </>
+            )}
+          </Card>
+        </View>
+      }
+      ListEmptyComponent={
+        <View className="px-4">
+          {activityQuery.isPending ? (
+            <View className="gap-2">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-20 rounded-xl" accessibilityLabel="Loading activity" />
+              ))}
+            </View>
+          ) : activityQuery.isError ? (
+            <ErrorState error={activityQuery.error} onRetry={() => void activityQuery.refetch()} />
+          ) : (
+            <EmptyState
+              icon={Bot}
+              title="No agent activity yet"
+              message="Trades, blocks and co-signs appear here as they happen onchain."
+              actionLabel={programConfigured ? 'Trigger a live agent trade' : undefined}
+              onAction={programConfigured ? () => void trigger('risky') : undefined}
+            />
           )}
-        </Card>
-
-        {/* Feed */}
-        {activityQuery.isPending ? (
-          <View className="gap-2">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-20 rounded-xl" accessibilityLabel="Loading activity" />
-            ))}
-          </View>
-        ) : activityQuery.isError ? (
-          <ErrorState error={activityQuery.error} onRetry={() => void activityQuery.refetch()} />
-        ) : events.length === 0 ? (
-          <EmptyState
-            icon={Bot}
-            title="No agent activity yet"
-            message="Trades, blocks and co-signs appear here as they happen onchain."
-            actionLabel={programConfigured ? 'Trigger a live agent trade' : undefined}
-            onAction={programConfigured ? () => void trigger('risky') : undefined}
-          />
-        ) : (
-          <FlatList
-            data={events}
-            keyExtractor={(event) => event.id}
-            renderItem={({ item }) => <TxProofCard event={item} className={cn('mb-2')} />}
-            refreshControl={
-              <RefreshControl
-                refreshing={activityQuery.isRefetching}
-                onRefresh={() => void activityQuery.refetch()}
-                tintColor={mutedColor}
-              />
-            }
-          />
-        )}
-
-        {/* Summary strip */}
-        {events.length > 0 ? (
-          <View className="mt-3 flex-row flex-wrap gap-1.5">
-            <Badge severity="safe" label={`${events.filter((e) => e.mode === 'autonomous').length} safe`} />
-            <Badge severity="blocked" label={`${events.filter((e) => e.mode === 'blocked').length} blocked`} />
-            <Badge severity="hardware" label={`${events.filter((e) => e.mode === 'cosigned').length} co-signed`} />
-          </View>
-        ) : null}
-
-        {/* Market data shown in feed deltas comes from CoinGecko pricing */}
-        <Attribution className="pt-3" />
-      </View>
-    </View>
+        </View>
+      }
+      ListFooterComponent={
+        <View className="px-4 pb-6">
+          {events.length > 0 ? (
+            <View className="mt-3 flex-row flex-wrap gap-1.5">
+              <Badge severity="safe" label={`${events.filter((e) => e.mode === 'autonomous').length} safe`} />
+              <Badge severity="blocked" label={`${events.filter((e) => e.mode === 'blocked').length} blocked`} />
+              <Badge severity="hardware" label={`${events.filter((e) => e.mode === 'cosigned').length} co-signed`} />
+            </View>
+          ) : null}
+          {/* Market data shown in feed deltas comes from CoinGecko pricing */}
+          <Attribution className="pt-3" />
+        </View>
+      }
+      contentContainerStyle={{ paddingBottom: 8 }}
+      refreshControl={
+        <RefreshControl
+          refreshing={activityQuery.isRefetching}
+          onRefresh={() => void activityQuery.refetch()}
+          tintColor={mutedColor}
+        />
+      }
+    />
   )
 }

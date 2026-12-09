@@ -1,7 +1,7 @@
 import Slider from '@react-native-community/slider'
 import { Save, Share2, ShieldCheck } from 'lucide-react-native'
 import { useState } from 'react'
-import { Switch, Text, TextInput, View } from 'react-native'
+import { Switch, ScrollView, Text, TextInput, View } from 'react-native'
 import { useMutation } from '@tanstack/react-query'
 import { useCSSVariable } from 'uniwind'
 import { TokenIntelCard } from './token-intel-card'
@@ -83,126 +83,133 @@ export function PolicyScreen() {
         </Text>
       </View>
 
-      <View className="px-4 pb-6">
-        {/* Scanner */}
-        <Card className="mb-3">
-          <View className="mb-2 flex-row items-center gap-2">
-            <Share2 size={15} color={mutedColor} aria-hidden />
-            <Text className="text-xs uppercase tracking-widest text-muted-foreground">CoinGecko risk scanner</Text>
-          </View>
-          <View className="flex-row gap-2">
-            <TextInput
-              value={input}
-              onChangeText={(text) => {
-                setInput(text)
-                if (inputError) setInputError(null)
-              }}
-              placeholder="Paste a token address (CA)"
-              placeholderTextColor={mutedColor}
-              autoCapitalize="none"
-              autoCorrect={false}
-              spellCheck={false}
-              className="flex-1 rounded-lg border border-border bg-input px-3 py-2 font-mono text-xs text-foreground"
-              accessibilityLabel="Token contract address"
+      {/* Scrollable content — the CTA stays pinned below (spec §5B2 sticky CTA) */}
+      <ScrollView showsVerticalScrollIndicator={false} className="flex-1" contentContainerStyle={{ paddingBottom: 8 }}>
+        <View className="px-4">
+          {/* Scanner */}
+          <Card className="mb-3">
+            <View className="mb-2 flex-row items-center gap-2">
+              <Share2 size={15} color={mutedColor} aria-hidden />
+              <Text className="text-xs uppercase tracking-widest text-muted-foreground">CoinGecko risk scanner</Text>
+            </View>
+            <View className="flex-row gap-2">
+              <TextInput
+                value={input}
+                onChangeText={(text) => {
+                  setInput(text)
+                  if (inputError) setInputError(null)
+                }}
+                placeholder="Paste a token address (CA)"
+                placeholderTextColor={mutedColor}
+                autoCapitalize="none"
+                autoCorrect={false}
+                spellCheck={false}
+                className="flex-1 rounded-lg border border-border bg-input px-3 py-2 font-mono text-xs text-foreground"
+                accessibilityLabel="Token contract address"
+              />
+              <Button label="Scan" size="sm" onPress={() => void scan()} />
+            </View>
+            {inputError ? <Text className="mt-1.5 text-xs font-body text-danger">{inputError}</Text> : null}
+
+            {scannedMint ? (
+              <TokenIntelCard
+                mint={scannedMint}
+                report={risk.report}
+                ohlcv={risk.ohlcv}
+                isLoading={risk.isLoading}
+                error={risk.error}
+                onRetry={risk.refetch}
+                className="mt-3"
+              />
+            ) : (
+              <Text className="mt-2 text-xs font-body text-muted-foreground">
+                Paste any Solana CA to see live CoinGecko security data before you touch it.
+              </Text>
+            )}
+          </Card>
+
+          {/* Policy controls */}
+          <Card className="mb-3">
+            <View className="mb-3 flex-row items-center gap-2">
+              <ShieldCheck size={15} color={successColor} aria-hidden />
+              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Autonomous guardrails</Text>
+            </View>
+
+            <PolicySliderRow
+              label="Max autonomous per hour"
+              value={maxAutonomousUsd}
+              format={(v) => `$${v}`}
+              min={0}
+              max={500}
+              step={5}
+              onChange={setMaxAutonomousUsd}
             />
-            <Button label="Scan" size="sm" onPress={() => void scan()} />
-          </View>
-          {inputError ? <Text className="mt-1.5 text-xs font-body text-danger">{inputError}</Text> : null}
-
-          {scannedMint ? (
-            <TokenIntelCard
-              mint={scannedMint}
-              report={risk.report}
-              ohlcv={risk.ohlcv}
-              isLoading={risk.isLoading}
-              error={risk.error}
-              onRetry={risk.refetch}
-              className="mt-3"
+            <PolicySliderRow
+              label="Min pool liquidity"
+              value={minPoolLiquidityUsd}
+              format={(v) => `$${v >= 1000 ? `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}K` : v}`}
+              min={0}
+              max={100_000}
+              step={1_000}
+              onChange={setMinPoolLiquidityUsd}
             />
-          ) : (
-            <Text className="mt-2 text-xs font-body text-muted-foreground">
-              Paste any Solana CA to see live CoinGecko security data before you touch it.
-            </Text>
-          )}
-        </Card>
-
-        {/* Policy controls */}
-        <Card className="mb-3">
-          <View className="mb-3 flex-row items-center gap-2">
-            <ShieldCheck size={15} color={successColor} aria-hidden />
-            <Text className="text-xs uppercase tracking-widest text-muted-foreground">Autonomous guardrails</Text>
-          </View>
-
-          <PolicySliderRow
-            label="Max autonomous per hour"
-            value={maxAutonomousUsd}
-            format={(v) => `$${v}`}
-            min={0}
-            max={500}
-            step={5}
-            onChange={setMaxAutonomousUsd}
-          />
-          <PolicySliderRow
-            label="Min pool liquidity"
-            value={minPoolLiquidityUsd}
-            format={(v) => `$${v >= 1000 ? `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}K` : v}`}
-            min={0}
-            max={100_000}
-            step={1_000}
-            onChange={setMinPoolLiquidityUsd}
-          />
-          <PolicySliderRow
-            label="Max top-10 holders"
-            value={maxTop10HolderPct}
-            format={(v) => `${v}%`}
-            min={5}
-            max={100}
-            step={5}
-            onChange={setMaxTop10HolderPct}
-          />
-
-          <View className="mt-2 gap-2">
-            <PolicyToggleRow
-              label="Block mintable tokens"
-              description="Mint authority still active — supply can be printed"
-              value={blockMintable}
-              onChange={setBlockMintable}
-              trackColor={{ false: trackColor, true: successColor }}
-              thumbColor={cardColor}
+            <PolicySliderRow
+              label="Max top-10 holders"
+              value={maxTop10HolderPct}
+              format={(v) => `${v}%`}
+              min={5}
+              max={100}
+              step={5}
+              onChange={setMaxTop10HolderPct}
             />
-            <PolicyToggleRow
-              label="Block freezable tokens"
-              description="Freeze authority still active — funds can be frozen"
-              value={blockFreezable}
-              onChange={setBlockFreezable}
-              trackColor={{ false: trackColor, true: successColor }}
-              thumbColor={cardColor}
-            />
-          </View>
 
-          {savePolicyMutation.isError ? (
-            <ErrorState error={savePolicyMutation.error} onRetry={() => savePolicyMutation.mutate()} className="mt-3" />
-          ) : null}
-        </Card>
+            <View className="mt-2 gap-2">
+              <PolicyToggleRow
+                label="Block mintable tokens"
+                description="Mint authority still active — supply can be printed"
+                value={blockMintable}
+                onChange={setBlockMintable}
+                trackColor={{ false: trackColor, true: successColor }}
+                thumbColor={cardColor}
+              />
+              <PolicyToggleRow
+                label="Block freezable tokens"
+                description="Freeze authority still active — funds can be frozen"
+                value={blockFreezable}
+                onChange={setBlockFreezable}
+                trackColor={{ false: trackColor, true: successColor }}
+                thumbColor={cardColor}
+              />
+            </View>
 
-        {/* Sticky save CTA — activates only when dirty */}
-        <View className="mt-auto pt-2">
-          <Button
-            label={savePolicyMutation.isPending ? 'Saving policy onchain…' : 'Save Policy Onchain'}
-            icon={<Save size={16} color={mutedColor} aria-hidden />}
-            disabled={!dirty || savePolicyMutation.isPending}
-            onPress={() => {
-              void haptics.medium()
-              savePolicyMutation.mutate()
-            }}
-            className="w-full"
-          />
-          {!dirty && !savePolicyMutation.isError ? (
-            <Text className="mt-1.5 text-center text-xs font-body text-muted-foreground">
-              Draft matches the active policy. Touch a control to edit.
-            </Text>
-          ) : null}
+            {savePolicyMutation.isError ? (
+              <ErrorState
+                error={savePolicyMutation.error}
+                onRetry={() => savePolicyMutation.mutate()}
+                className="mt-3"
+              />
+            ) : null}
+          </Card>
         </View>
+      </ScrollView>
+
+      {/* Sticky save CTA — activates only when dirty */}
+      <View className="border-t border-border bg-background px-4 pb-3 pt-2">
+        <Button
+          label={savePolicyMutation.isPending ? 'Saving policy onchain…' : 'Save Policy Onchain'}
+          icon={<Save size={16} color={mutedColor} aria-hidden />}
+          disabled={!dirty || savePolicyMutation.isPending}
+          onPress={() => {
+            void haptics.medium()
+            savePolicyMutation.mutate()
+          }}
+          className="w-full"
+        />
+        {!dirty && !savePolicyMutation.isError ? (
+          <Text className="mt-1.5 text-center text-xs font-body text-muted-foreground">
+            Draft matches the active policy. Touch a control to edit.
+          </Text>
+        ) : null}
       </View>
     </View>
   )

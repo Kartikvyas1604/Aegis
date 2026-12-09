@@ -15,6 +15,9 @@ export interface FormattedNumberProps {
   className?: string
   /** Long-press copies the raw full-precision value (default true). */
   allowCopy?: boolean
+  /** Shrink glyphs to fit the container instead of overflowing — hero money
+   * values only (guideline: scale font last, never ellipsize numbers). */
+  adjustsFontSizeToFit?: boolean
 }
 
 /**
@@ -30,6 +33,7 @@ export function FormattedNumber({
   sign,
   className,
   allowCopy = true,
+  adjustsFontSizeToFit = false,
 }: FormattedNumberProps) {
   const result = useMemo(
     () => formatNumber(value, { type, context, tokenPriceUsd, sign }),
@@ -46,6 +50,9 @@ export function FormattedNumber({
     <Text
       className={cn('font-mono text-foreground', className)}
       style={{ fontVariant: [...TABULAR_NUMS] }}
+      numberOfLines={1}
+      adjustsFontSizeToFit={adjustsFontSizeToFit}
+      minimumFontScale={0.6}
       accessibilityLabel={result.ariaLabel}
       accessibilityHint={allowCopy ? 'Double tap and hold to copy the full-precision value' : undefined}
       onLongPress={allowCopy ? () => void copyRaw() : undefined}

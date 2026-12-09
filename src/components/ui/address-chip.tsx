@@ -45,9 +45,11 @@ export function AddressChip({ address, label, showCopy = true, showExplorer = tr
         accessibilityRole="button"
         accessibilityLabel={a11y}
         onPress={() => void copy()}
-        className="min-h-11 justify-center"
+        className="min-h-11 shrink justify-center"
       >
-        <Text className="font-mono text-xs text-muted-foreground">{truncateAddress(address)}</Text>
+        <Text className="font-mono text-xs text-muted-foreground" numberOfLines={1}>
+          {truncateAddress(address)}
+        </Text>
       </Pressable>
       {showCopy ? (
         <Pressable
@@ -55,7 +57,7 @@ export function AddressChip({ address, label, showCopy = true, showExplorer = tr
           accessibilityLabel={copied ? 'Copied' : a11y}
           onPress={() => void copy()}
           hitSlop={10}
-          className="p-2"
+          className="shrink-0 p-2"
         >
           {copied ? (
             <Check size={15} color={successColor} aria-hidden />
@@ -70,7 +72,7 @@ export function AddressChip({ address, label, showCopy = true, showExplorer = tr
           accessibilityLabel={`Open ${label ?? 'address'} in Solana Explorer`}
           onPress={() => void openURL(getExplorerUrl(`address/${address}`))}
           hitSlop={10}
-          className="p-2"
+          className="shrink-0 p-2"
         >
           <ExternalLink size={15} color={mutedColor} aria-hidden />
         </Pressable>

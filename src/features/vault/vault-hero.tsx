@@ -70,21 +70,38 @@ export function VaultHero({
       {/* Primary value: USD when CoinGecko-priced, else the token amount. */}
       {vaultUsd != null ? (
         <View>
-          <FormattedNumber value={vaultUsd} type="fiat_value" context="detailed" className="text-3xl" />
+          <FormattedNumber
+            value={vaultUsd}
+            type="fiat_value"
+            context="detailed"
+            className="text-3xl"
+            adjustsFontSizeToFit
+          />
           {quoteValue != null ? (
-            <Text className="mt-0.5 font-mono text-sm text-muted-foreground" style={{ fontVariant: [...TABULAR_NUMS] }}>
+            <Text
+              className="mt-0.5 font-mono text-sm text-muted-foreground"
+              style={{ fontVariant: [...TABULAR_NUMS] }}
+              numberOfLines={1}
+            >
               {quoteValue.toFixed(2)} {quoteSymbol}
             </Text>
           ) : null}
         </View>
       ) : quoteValue != null ? (
-        <FormattedNumber value={quoteValue} type="token_amount" context="detailed" className="text-3xl" />
+        <FormattedNumber
+          value={quoteValue}
+          type="token_amount"
+          context="detailed"
+          className="text-3xl"
+          adjustsFontSizeToFit
+        />
       ) : (
         <FormattedNumber
           value={Number(vault.lamports) / 1e9}
           type="token_amount"
           context="detailed"
           className="text-3xl"
+          adjustsFontSizeToFit
         />
       )}
       <Text className="mt-0.5 font-mono text-xs text-muted-foreground" style={{ fontVariant: [...TABULAR_NUMS] }}>

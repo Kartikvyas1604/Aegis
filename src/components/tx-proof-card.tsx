@@ -48,16 +48,29 @@ export function TxProofCard({ event, onPress, className }: TxProofCardProps) {
       <View className="mt-0.5">{statusIcon}</View>
       <View className="flex-1 gap-0.5">
         <View className="flex-row items-center gap-2">
-          <Text className={cn('text-xs font-body uppercase tracking-widest', severity.text)}>
+          <Text className={cn('shrink text-xs font-body uppercase tracking-widest', severity.text)} numberOfLines={1}>
             {MODE_LABEL[event.mode]}
           </Text>
-          <Text className="text-xs font-body text-muted-foreground">{formatRelativeTime(event.createdAt)}</Text>
+          <Text className="shrink-0 text-xs font-body text-muted-foreground">
+            {formatRelativeTime(event.createdAt)}
+          </Text>
         </View>
-        <Text className="font-mono text-xs text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+        <Text
+          className="font-mono text-xs text-foreground"
+          style={{ fontVariant: ['tabular-nums'] }}
+          numberOfLines={1}
+          ellipsizeMode="middle"
+        >
           {event.balanceDelta}
         </Text>
-        <Text className="font-mono text-xs text-muted-foreground">{truncateAddress(event.txSig, 6)}</Text>
-        {event.reason ? <Text className="text-xs font-body text-muted-foreground">{event.reason}</Text> : null}
+        <Text className="font-mono text-xs text-muted-foreground" numberOfLines={1}>
+          {truncateAddress(event.txSig, 6)}
+        </Text>
+        {event.reason ? (
+          <Text className="text-xs font-body text-muted-foreground" numberOfLines={2}>
+            {event.reason}
+          </Text>
+        ) : null}
       </View>
       <ChevronRight size={16} color={mutedColor} aria-hidden />
     </View>

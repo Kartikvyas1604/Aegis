@@ -1,7 +1,7 @@
 import { openURL } from 'expo-linking'
 import { Fingerprint, ShieldX } from 'lucide-react-native'
 import { useEffect, useMemo, useState } from 'react'
-import { Modal, Pressable, Text, View } from 'react-native'
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 import Animated, {
   useAnimatedStyle,
@@ -104,7 +104,7 @@ export function CoSignModal({
 
         <Animated.View
           style={sheetStyle}
-          className="rounded-t-2xl border-t border-hardware/40 bg-card px-4 pb-8 pt-4"
+          className="max-h-[88%] rounded-t-2xl border-t border-hardware/40 bg-card px-4 pb-6 pt-4"
           accessibilityLiveRegion="assertive"
           accessibilityLabel="Hardware approval required for a blocked agent trade"
         >
@@ -120,65 +120,79 @@ export function CoSignModal({
             </View>
           </View>
 
-          {/* (a) What the bot tried — with the real failed Explorer tx */}
-          <View className="rounded-xl border border-border bg-muted p-3">
-            <Text className="mb-1 text-xs uppercase tracking-widest text-muted-foreground">The agent tried</Text>
-            {amountHuman != null ? (
-              <FormattedNumber value={amountHuman} type="token_amount" context="detailed" className="text-2xl" />
-            ) : (
-              // Decimals still loading from real RPC — show placeholder, never raw units.
-              <FormattedNumber value={null} type="token_amount" context="detailed" className="text-2xl" />
-            )}
-            <Text className="font-mono text-xs text-muted-foreground">
-              {challenge.targetSymbol ?? 'TOKEN'} · ≈{' '}
-              <FormattedNumber value={challenge.estimatedUsd} type="fiat_value" context="compact" className="text-xs" />
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open the failed transaction in Solana Explorer"
-              onPress={() => void openURL(`${explorerBase}/tx/${challenge.failedTxSig}`)}
-              className="mt-2 min-h-11 flex-row items-center gap-1 active:opacity-70"
-            >
-              <ShieldX size={13} color={dangerColor} aria-hidden />
-              <Text className="font-mono text-xs text-danger">
-                Failed tx {truncateAddress(challenge.failedTxSig, 6)}
+          {/* Details scroll when the sheet runs out of height; decisions stay visible */}
+          <ScrollView style={{ flexGrow: 1, flexShrink: 1 }} showsVerticalScrollIndicator={false}>
+            {/* (a) What the bot tried — with the real failed Explorer tx */}
+            <View className="rounded-xl border border-border bg-muted p-3">
+              <Text className="mb-1 text-xs uppercase tracking-widest text-muted-foreground">The agent tried</Text>
+              {amountHuman != null ? (
+                <FormattedNumber
+                  value={amountHuman}
+                  type="token_amount"
+                  context="detailed"
+                  className="text-2xl"
+                  adjustsFontSizeToFit
+                />
+              ) : (
+                // Decimals still loading from real RPC — show placeholder, never raw units.
+                <FormattedNumber value={null} type="token_amount" context="detailed" className="text-2xl" />
+              )}
+              <Text className="font-mono text-xs text-muted-foreground">
+                {challenge.targetSymbol ?? 'TOKEN'} · ≈{' '}
+                <FormattedNumber
+                  value={challenge.estimatedUsd}
+                  type="fiat_value"
+                  context="compact"
+                  className="text-xs"
+                />
               </Text>
-            </Pressable>
-          </View>
-
-          {/* (b) Why Solana blocked it — live CoinGecko red flags */}
-          <View className="mt-3 rounded-xl border border-border bg-muted p-3">
-            <Text className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">Why it was blocked</Text>
-            <View className="flex-row flex-wrap gap-1.5">
-              <RiskBadge kind="level" level={challenge.riskReport.level} />
-              {flags.mintable ? <RiskBadge kind="mint" active /> : null}
-              {flags.freezable ? <RiskBadge kind="freeze" active /> : null}
-              {flags.honeypot ? <RiskBadge kind="honeypot" active /> : null}
-              <Badge
-                severity={challenge.riskReport.top10Bps > 4_000 ? 'blocked' : 'warning'}
-                label={`Top-10 ${(challenge.riskReport.top10Bps / 100).toFixed(1)}%`}
-              />
-              <Badge severity="warning" label={`Liquidity $${Math.round(challenge.riskReport.poolLiquidityUsd)}`} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open the failed transaction in Solana Explorer"
+                onPress={() => void openURL(`${explorerBase}/tx/${challenge.failedTxSig}`)}
+                className="mt-2 min-h-11 flex-row items-center gap-1 active:opacity-70"
+              >
+                <ShieldX size={13} color={dangerColor} aria-hidden />
+                <Text className="shrink font-mono text-xs text-danger" numberOfLines={1}>
+                  Failed tx {truncateAddress(challenge.failedTxSig, 6)}
+                </Text>
+              </Pressable>
             </View>
-            <Text className="mt-2 text-xs font-body text-muted-foreground">Data powered by CoinGecko API</Text>
-          </View>
 
-          {/* (c) Live expiry countdown */}
-          <View className="mt-3 flex-row items-baseline justify-between rounded-xl border border-border bg-muted p-3">
-            <Text className="text-xs uppercase tracking-widest text-muted-foreground">Expires in</Text>
-            <Text
-              className={cn('font-mono text-2xl', urgent ? 'text-danger' : 'text-foreground')}
-              style={{ fontVariant: ['tabular-nums'] }}
-              accessibilityLabel={`${secondsLeft} seconds remaining`}
-            >
-              {countdown}
-            </Text>
-          </View>
+            {/* (b) Why Solana blocked it — live CoinGecko red flags */}
+            <View className="mt-3 rounded-xl border border-border bg-muted p-3">
+              <Text className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">Why it was blocked</Text>
+              <View className="flex-row flex-wrap gap-1.5">
+                <RiskBadge kind="level" level={challenge.riskReport.level} />
+                {flags.mintable ? <RiskBadge kind="mint" active /> : null}
+                {flags.freezable ? <RiskBadge kind="freeze" active /> : null}
+                {flags.honeypot ? <RiskBadge kind="honeypot" active /> : null}
+                <Badge
+                  severity={challenge.riskReport.top10Bps > 4_000 ? 'blocked' : 'warning'}
+                  label={`Top-10 ${(challenge.riskReport.top10Bps / 100).toFixed(1)}%`}
+                />
+                <Badge severity="warning" label={`Liquidity $${Math.round(challenge.riskReport.poolLiquidityUsd)}`} />
+              </View>
+              <Text className="mt-2 text-xs font-body text-muted-foreground">Data powered by CoinGecko API</Text>
+            </View>
 
-          {approveError ? <ErrorState error={approveError} onRetry={onApprove} className="mt-3" /> : null}
+            {/* (c) Live expiry countdown */}
+            <View className="mt-3 flex-row items-baseline justify-between rounded-xl border border-border bg-muted p-3">
+              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Expires in</Text>
+              <Text
+                className={cn('font-mono text-2xl', urgent ? 'text-danger' : 'text-foreground')}
+                style={{ fontVariant: ['tabular-nums'] }}
+                accessibilityLabel={`${secondsLeft} seconds remaining`}
+              >
+                {countdown}
+              </Text>
+            </View>
 
-          {/* (d) Decision */}
-          <View className="mt-4 gap-2">
+            {approveError ? <ErrorState error={approveError} onRetry={onApprove} className="mt-3" /> : null}
+          </ScrollView>
+
+          {/* (d) Decision — always visible, outside the scroll */}
+          <View className="mt-3 gap-2">
             <Button
               variant="hardware"
               size="lg"
