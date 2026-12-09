@@ -1,85 +1,81 @@
-import { StatusBar } from 'expo-status-bar'
-import { useMutation } from '@tanstack/react-query'
-import { useEffect } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useMobileWallet } from '../../node_modules/@wallet-ui/react-native-kit/dist/types'
-import { HELLO_WORLD_PROGRAM_ADDRESS } from '@project/anchor'
-import { AppAddressLink } from '../components/app-address-link'
-import { CounterFeature } from '../features/counter/counter-feature'
-import { NetworkUiSelect } from '../features/network/network-ui-select'
-import { useNetwork } from '../features/network/use-network'
-import { formatError } from '../utils/format-error'
-import { identity } from './_layout'
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { Text, View } from 'react-native'
+import { useWallet } from '../features/wallet/use-wallet'
+import { VaultHome } from '../features/vault/vault-home'
+import { AppShell } from '../components/app-shell'
+import { Button } from '../components/ui/button'
+import { Card } from '../components/ui/card'
 
-export default function App() {
-  const insets = useSafeAreaInsets()
-  const { account, connect, disconnect } = useMobileWallet()
-  const { chain } = useNetwork()
-  const walletMutation = useMutation({ mutationFn: (action: () => Promise<unknown>) => action() })
-  const isBusy = walletMutation.isPending
+/**
+ * Vault home. Unconnected wallets get a one-tap welcome (real MWA connect
+ * inline, plus the full guided onboarding); connected wallets land straight
+ * on the vault dashboard.
+ */
+export default function HomeRoute() {
+  const wallet = useWallet()
+  const router = useRouter()
 
-  useEffect(() => {
-    if (account) {
-      console.log('Connected account:', account.address)
-    }
-  }, [account])
+  if (wallet.connected) {
+    return (
+      <AppShell>
+        <VaultHome onOpenPolicy={() => router.replace('/policy')} onOpenActivity={() => router.replace('/activity')} />
+      </AppShell>
+    )
+  }
 
   return (
-    // Anchor the content to the top so the layout stays put when content changes, and scroll when it
-    // outgrows the screen.
-    <ScrollView
-      className="flex-1 bg-white dark:bg-black"
-      contentContainerClassName="items-center px-8"
-      contentContainerStyle={{ paddingBottom: insets.bottom, paddingTop: insets.top + 64 }}
-    >
-      {/* Heading */}
-      <Text className="text-4xl font-extrabold text-gray-800 dark:text-white mb-3 tracking-tight">{identity.name}</Text>
+    <AppShell>
+      <Welcome />
+    </AppShell>
+  )
+}
 
-      {/* Subheading */}
-      <Text className="text-base text-gray-600 dark:text-gray-400 mb-8 text-center max-w-sm">
-        Start customizing your app by editing{' '}
-        <Text className="font-semibold text-gray-800 dark:text-white">src/app/index.tsx</Text>
+function Welcome() {
+  const wallet = useWallet()
+  const router = useRouter()
+  const [connectBusy, setConnectBusy] = useState(false)
+
+  return (
+    <View className="flex-1 px-4">
+      <View className="pb-2 pt-8">
+        <Text className="text-4xl font-display tracking-wide text-foreground">AEGIS</Text>
+        <Text className="mt-2 text-sm font-body text-muted-foreground">
+          A hardware-enclave transaction firewall for Solana. Your vault, your rules — enforced onchain, gated by live
+          CoinGecko risk data.
+        </Text>
+      </View>
+
+      <Card className="mt-4">
+        <Text className="text-sm font-body text-foreground">New here?</Text>
+        <Text className="mt-1 text-xs font-body text-muted-foreground">
+          Three steps: connect your wallet, verify your Seeker hardware, deploy your vault.
+        </Text>
+        <Button label="Start onboarding" className="mt-3 w-full" onPress={() => router.replace('/onboarding')} />
+      </Card>
+
+      <Card className="mt-3">
+        <Text className="text-sm font-body text-foreground">Already set up?</Text>
+        <Button
+          label={connectBusy ? 'Opening wallet…' : 'Connect wallet'}
+          variant="secondary"
+          className="mt-3 w-full"
+          loading={connectBusy}
+          onPress={() => {
+            setConnectBusy(true)
+            wallet
+              .connect()
+              .catch(() => {
+                // Cancellations are a state change, not an error.
+              })
+              .finally(() => setConnectBusy(false))
+          }}
+        />
+      </Card>
+
+      <Text className="mt-6 text-center text-xs font-body text-muted-foreground">
+        Non-custodial · secp256r1 hardware approvals · fails closed
       </Text>
-
-      <View className="mb-4">
-        <AppAddressLink address={HELLO_WORLD_PROGRAM_ADDRESS} label="Program" />
-      </View>
-
-      <View className="mb-8 items-center">
-        {account ? (
-          <View className="items-center">
-            <View className="mb-2">
-              <AppAddressLink address={account.address.toString()} label="Wallet" />
-            </View>
-            <Pressable
-              disabled={isBusy}
-              onPress={() => walletMutation.mutate(disconnect)}
-              className={`bg-red-500 px-6 py-3 rounded-xl active:bg-red-600 ${isBusy ? 'opacity-50' : ''}`}
-            >
-              <Text className="text-white font-bold">{isBusy ? 'Working...' : 'Disconnect Wallet'}</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable
-            disabled={isBusy}
-            onPress={() => walletMutation.mutate(connect)}
-            className={`bg-blue-600 px-6 py-3 rounded-xl active:bg-blue-700 ${isBusy ? 'opacity-50' : ''}`}
-          >
-            <Text className="text-white font-bold text-lg">{isBusy ? 'Working...' : 'Connect Wallet'}</Text>
-          </Pressable>
-        )}
-        {walletMutation.error ? (
-          <Text className="text-red-500 mt-3 text-center max-w-sm">{formatError(walletMutation.error)}</Text>
-        ) : null}
-        <View className="mt-4">
-          <NetworkUiSelect />
-        </View>
-      </View>
-
-      {account ? <CounterFeature key={chain} /> : null}
-
-      <StatusBar style="auto" />
-    </ScrollView>
+    </View>
   )
 }

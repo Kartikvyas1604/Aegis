@@ -5,12 +5,15 @@ import { XanhMono_400Regular, XanhMono_400Regular_Italic } from '@expo-google-fo
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useFonts } from 'expo-font'
 import { Slot } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import { View } from 'react-native'
 import {
   AppIdentity,
   createSolanaDevnet,
   createSolanaLocalnet,
   MobileWalletProvider,
 } from '../../node_modules/@wallet-ui/react-native-kit/dist/types'
+import { CoSignHost } from '../components/cosign-host'
 import { NetworkProvider } from '../features/network/network-provider'
 
 // Localnet: run `npx solana-mobile@latest localnet` to start it and forward it to the device.
@@ -37,7 +40,12 @@ export default function Layout() {
         networks={networks}
         render={({ selectedNetwork }) => (
           <MobileWalletProvider cluster={selectedNetwork} identity={identity}>
-            <Slot />
+            <View className="flex-1 bg-background">
+              <StatusBar style="light" />
+              <Slot />
+              {/* Biometric co-sign overlay — pops over any screen */}
+              <CoSignHost />
+            </View>
           </MobileWalletProvider>
         )}
       />

@@ -56,13 +56,19 @@ export const SEVERITY: Record<
 }
 
 /** Haptic helpers — spec v2.1 §5A tactile motion map. */
+const NOTIFICATION_TYPES = {
+  success: Haptics.NotificationFeedbackType.Success,
+  warning: Haptics.NotificationFeedbackType.Warning,
+  error: Haptics.NotificationFeedbackType.Error,
+} as const
+
 export const haptics = {
   /** Crisp tick for slider snaps / segmented switches. */
   light: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
   /** Medium confirm — e.g. policy saved, sheet opened. */
   medium: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
   /** Notification-style feedback for hardware/tx lifecycle events. */
-  notify: (type: Haptics.NotificationFeedbackType) => Haptics.notificationAsync(type),
+  notify: (type: keyof typeof NOTIFICATION_TYPES) => Haptics.notificationAsync(NOTIFICATION_TYPES[type]),
 } as const
 
 /** Spring config for bottom sheets (CoSignModal, scanner) — smooth, no pop-in. */
