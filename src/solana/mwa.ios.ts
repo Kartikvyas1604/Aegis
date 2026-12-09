@@ -37,26 +37,30 @@ export function MobileWalletProvider({ children }: { cluster?: unknown; identity
 }
 
 export function useMobileWallet(..._args: Parameters<UseMobileWallet>): ReturnType<UseMobileWallet> {
+  // Sync-contract APIs throw synchronously; async-contract APIs reject —
+  // callers `.catch()` them, so a sync throw here would escape as an uncaught
+  // error inside press handlers.
   const unavailable = (): never => {
     throw new Error(WALLET_UNAVAILABLE)
   }
+  const rejectAsync = () => Promise.reject(new Error(WALLET_UNAVAILABLE))
   return {
     account: undefined,
     accounts: null,
-    connect: unavailable,
-    connectAnd: unavailable,
-    deauthorizeSession: unavailable,
-    disconnect: async () => {},
+    connect: rejectAsync,
+    connectAnd: rejectAsync,
+    deauthorizeSession: rejectAsync,
+    disconnect: () => Promise.resolve(),
     getTransactionSigner: unavailable,
-    sendTransaction: unavailable,
-    sendTransactions: unavailable,
-    signAndSendTransaction: unavailable,
-    signAndSendTransactions: unavailable,
-    signIn: unavailable,
-    signMessage: unavailable,
-    signMessages: unavailable,
-    signTransaction: unavailable,
-    signTransactions: unavailable,
+    sendTransaction: rejectAsync,
+    sendTransactions: rejectAsync,
+    signAndSendTransaction: rejectAsync,
+    signAndSendTransactions: rejectAsync,
+    signIn: rejectAsync,
+    signMessage: rejectAsync,
+    signMessages: rejectAsync,
+    signTransaction: rejectAsync,
+    signTransactions: rejectAsync,
     chain: 'solana:devnet',
     identity: { name: 'aegis' },
     client: undefined,

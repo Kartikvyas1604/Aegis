@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 import { useWallet } from '../features/wallet/use-wallet'
 import { VaultHome } from '../features/vault/vault-home'
 import { AppShell } from '../components/app-shell'
@@ -55,22 +55,34 @@ function Welcome() {
       </Card>
 
       <Card className="mt-3">
-        <Text className="text-sm font-body text-foreground">Already set up?</Text>
-        <Button
-          label={connectBusy ? 'Opening wallet…' : 'Connect wallet'}
-          variant="secondary"
-          className="mt-3 w-full"
-          loading={connectBusy}
-          onPress={() => {
-            setConnectBusy(true)
-            wallet
-              .connect()
-              .catch(() => {
-                // Cancellations are a state change, not an error.
-              })
-              .finally(() => setConnectBusy(false))
-          }}
-        />
+        {Platform.OS === 'ios' ? (
+          <>
+            <Text className="text-sm font-body text-foreground">iOS build</Text>
+            <Text className="mt-1 text-xs font-body text-muted-foreground">
+              Mobile Wallet Adapter is Android-only (spec rule 1). Wallet connect runs on Android or an Android emulator
+              with the Fake Wallet — this iOS build renders the full UI with real RPC states.
+            </Text>
+          </>
+        ) : (
+          <>
+            <Text className="text-sm font-body text-foreground">Already set up?</Text>
+            <Button
+              label={connectBusy ? 'Opening wallet…' : 'Connect wallet'}
+              variant="secondary"
+              className="mt-3 w-full"
+              loading={connectBusy}
+              onPress={() => {
+                setConnectBusy(true)
+                wallet
+                  .connect()
+                  .catch(() => {
+                    // Cancellations are a state change, not an error.
+                  })
+                  .finally(() => setConnectBusy(false))
+              }}
+            />
+          </>
+        )}
       </Card>
 
       <Text className="mt-6 text-center text-xs font-body text-muted-foreground">

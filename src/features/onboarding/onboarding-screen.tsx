@@ -1,7 +1,7 @@
 import { openURL } from 'expo-linking'
 import { Check, Fingerprint, Shield, Wallet } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 import { useNetwork } from '../network/use-network'
 import { useWallet } from '../wallet/use-wallet'
@@ -166,12 +166,29 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
             <Text className="mt-1 text-xs font-body text-muted-foreground">
               Your keys never leave your wallet — AEGIS only ever requests signatures.
             </Text>
-            <Button
-              label={connectBusy ? 'Opening wallet…' : 'Connect wallet'}
-              loading={connectBusy}
-              className="mt-3 w-full"
-              onPress={() => void connect()}
-            />
+            {Platform.OS === 'ios' ? (
+              <View className="mt-3 rounded-lg border border-border bg-muted p-3">
+                <Text className="text-xs font-body text-foreground">Mobile Wallet Adapter is Android-only</Text>
+                <Text className="mt-1 text-xs font-body text-muted-foreground">
+                  Spec rule 1: AEGIS is a native Android app. Continue on the next steps to explore the UI — wallet
+                  connect runs on Android or an Android emulator with the Fake Wallet.
+                </Text>
+                <Button
+                  label="Skip to vault setup"
+                  variant="secondary"
+                  size="sm"
+                  className="mt-3 self-start"
+                  onPress={() => setStep(3)}
+                />
+              </View>
+            ) : (
+              <Button
+                label={connectBusy ? 'Opening wallet…' : 'Connect wallet'}
+                loading={connectBusy}
+                className="mt-3 w-full"
+                onPress={() => void connect()}
+              />
+            )}
             <Text className="mt-2 text-xs font-body text-muted-foreground">
               Works with the Seeker device and the Solana Mobile Fake Wallet on emulators.
             </Text>
