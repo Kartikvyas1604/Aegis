@@ -21,9 +21,8 @@ import {
   type HardwareSignature,
 } from '../../modules/secp256r1'
 
-export interface HardwareAvailabilityInfo extends HardwareAvailability {}
-
 export { isHardwareSignerModuleInstalled } from '../../modules/secp256r1'
+export type { HardwareAvailability } from '../../modules/secp256r1'
 
 /** Hardware availability + the enrolled compressed public key (no auth needed). */
 export async function getHardwareAvailability(): Promise<HardwareAvailability> {
