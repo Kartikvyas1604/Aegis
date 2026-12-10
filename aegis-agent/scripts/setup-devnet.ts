@@ -4,7 +4,8 @@
  *   2. faucet airdrops to provider / owner / agent
  *   3. constant-product pool with real liquidity
  *   4. vault for the demo owner (hardware key + oracle + immutable hard cap)
- *   5. deposit + agent escrow setup
+ *   5. hardware-key rotation (real set_hardware_pubkey) to the persisted demo key
+ *   6. deposit + agent escrow setup
  *
  * Safe to re-run: every step checks onchain state first. Run with a funded
  * payer: pnpm exec tsx scripts/setup-devnet.ts [payer-keypair.json]
@@ -13,6 +14,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createPrivateKey, createSign, generateKeyPairSync } from 'node:crypto'
 import nacl from 'tweetnacl'
 import {
   appendTransactionMessageInstruction,
@@ -23,7 +25,6 @@ import {
   generateKeyPairSigner,
   getProgramDerivedAddress,
   getUtf8Encoder,
-  lamports,
   pipe,
   sendAndConfirmTransactionFactory,
   setTransactionMessageFeePayerSigner,
@@ -34,6 +35,7 @@ import {
 } from '@solana/kit'
 import { AMM_PROGRAM_ID, VAULT_PROGRAM_ID, base58Decode, base58Encode, buildCreateAtaInstruction, findAtaAddress } from '../src/precompiles'
 import {
+  fetchAegisVault,
   findPoolPda,
   findReserveAPda,
   findReserveBPda,
@@ -43,8 +45,8 @@ import {
   getInitializeVaultInstruction,
   getInitFaucetMintInstruction,
   getInitPoolInstruction,
+  getSetHardwarePubkeyInstruction,
 } from '../../anchor/src'
-import { createSign, generateKeyPairSync } from 'node:crypto'
 
 const SOLANA_RPC = process.env.SOLANA_RPC ?? 'https://api.devnet.solana.com'
 const FAUCET_CAP = 1_000_000_000_000n
@@ -52,32 +54,68 @@ const POOL_QUOTE = 50_000_000n
 const POOL_RISKY = 50_000_000_000n
 const DEPOSIT = 10_000_000n
 
-/** Real P-256 key generation (mirrors the Android enclave algorithm). */
-function generateP256Keypair() {
-  const P256_N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551')
-  const P256_HALF_N = BigInt('0x7fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a8')
+interface HardwareKey {
+  compressedPublicKey: Uint8Array
+  privateKeyDer: Uint8Array
+  sign(message: Uint8Array): Uint8Array
+}
+
+const P256_N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551')
+const P256_HALF_N = BigInt('0x7fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a8')
+
+function normalizeLowS(der: Uint8Array): Uint8Array {
+  let idx = 2
+  const rLen = der[idx + 1]
+  const rBytes = der.subarray(idx + 2, idx + 2 + rLen)
+  idx += 2 + rLen
+  const sLen = der[idx + 1]
+  const sBytes = der.subarray(idx + 2, idx + 2 + sLen)
+  const rBi = BigInt(`0x${Buffer.from(rBytes).toString('hex')}`)
+  let sBi = BigInt(`0x${Buffer.from(sBytes).toString('hex')}`)
+  if (sBi > P256_HALF_N) sBi = P256_N - sBi
+  const fixed32 = (value: bigint): Uint8Array => new Uint8Array(Buffer.from(value.toString(16).padStart(64, '0'), 'hex'))
+  return Uint8Array.from([...fixed32(rBi), ...fixed32(sBi)])
+}
+
+/** Generates a REAL P-256 keypair (same algorithm as the Android enclave). */
+function generateP256Keypair(): HardwareKey {
   const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
   const jwk = publicKey.export({ type: 'spki', format: 'jwk' }) as { x: string; y: string }
   const x = Buffer.from(jwk.x.replace(/-/g, '+').replace(/_/g, '/'), 'base64')
   const y = Buffer.from(jwk.y.replace(/-/g, '+').replace(/_/g, '/'), 'base64')
   const prefix = (y[y.length - 1] & 1) === 1 ? 0x03 : 0x02
+  const privateKeyDer = privateKey.export({ type: 'pkcs8', format: 'der' })
   const compressedPublicKey = new Uint8Array([prefix, ...x])
   return {
     compressedPublicKey,
+    privateKeyDer: new Uint8Array(privateKeyDer),
     sign(message: Uint8Array): Uint8Array {
       const der = createSign('sha256').update(message).sign(privateKey)
-      let idx = 2
-      const rLen = der[idx + 1]
-      const rBytes = der.subarray(idx + 2, idx + 2 + rLen)
-      idx += 2 + rLen
-      const sLen = der[idx + 1]
-      const sBytes = der.subarray(idx + 2, idx + 2 + sLen)
-      const rBi = BigInt(`0x${Buffer.from(rBytes).toString('hex')}`)
-      let sBi = BigInt(`0x${Buffer.from(sBytes).toString('hex')}`)
-      if (sBi > P256_HALF_N) sBi = P256_N - sBi
-      const fixed32 = (value: bigint): Uint8Array => new Uint8Array(Buffer.from(value.toString(16).padStart(64, '0'), 'hex'))
-      return Uint8Array.from([...fixed32(rBi), ...fixed32(sBi)])
+      return normalizeLowS(der)
     },
+  }
+}
+
+/** Reconstructs the hardware key from a persisted PKCS8 DER (base64). */
+function loadPersistedHardwareKey(secretBase64: string): HardwareKey | null {
+  try {
+    const privateKey = createPrivateKey({ key: Buffer.from(secretBase64, 'base64'), format: 'der', type: 'pkcs8' })
+    const jwk = privateKey.export({ format: 'jwk' }) as { x?: string; y?: string }
+    if (!jwk.x || !jwk.y) return null
+    const x = Buffer.from(jwk.x.replace(/-/g, '+').replace(/_/g, '/'), 'base64')
+    const y = Buffer.from(jwk.y.replace(/-/g, '+').replace(/_/g, '/'), 'base64')
+    const prefix = (y[y.length - 1] & 1) === 1 ? 0x03 : 0x02
+    const privateKeyDer = privateKey.export({ type: 'pkcs8', format: 'der' })
+    return {
+      compressedPublicKey: new Uint8Array([prefix, ...x]),
+      privateKeyDer: new Uint8Array(privateKeyDer),
+      sign(message: Uint8Array): Uint8Array {
+        const der = createSign('sha256').update(message).sign(privateKey)
+        return normalizeLowS(der)
+      },
+    }
+  } catch {
+    return null
   }
 }
 
@@ -94,10 +132,6 @@ function readEnvFile(path: string): Record<string, string> {
   return out
 }
 
-function decodeBase58(bytes: Uint8Array): string {
-  return base58Encode(bytes)
-}
-
 function log(section: string, detail?: string): void {
   console.log(`  ${section}${detail ? ` — ${detail}` : ''}`)
 }
@@ -105,9 +139,8 @@ function log(section: string, detail?: string): void {
 async function main(): Promise<void> {
   const payerPath = process.argv[2] ?? `${process.env.HOME}/.config/solana/id.json`
   const payerSecret = new Uint8Array(JSON.parse(readFileSync(resolve(payerPath), 'utf8')) as number[])
-  const payerKeypair = nacl.sign.keyPair.fromSecretKey(payerSecret)
   const payer = await createKeyPairSignerFromPrivateKeyBytes(payerSecret.subarray(0, 32))
-  const payerAddress = base58Encode(payerKeypair.publicKey)
+  const payerAddress = payer.address
   console.log(`devnet bootstrap (payer ${payerAddress})`)
 
   const oracleEnv = readEnvFile(new URL('../../aegis-proxy/.env', import.meta.url).pathname)
@@ -123,10 +156,16 @@ async function main(): Promise<void> {
   const ownerAddress = payerAddress
   log('demo owner', ownerAddress)
 
-  const hardware = generateP256Keypair()
+  // Hardware key: reuse the persisted demo key so the phone can co-sign.
+  const agentEnv0 = readEnvFile(new URL('../.env', import.meta.url).pathname)
+  const hardware = (agentEnv0.DEMO_HARDWARE_SECRET ? loadPersistedHardwareKey(agentEnv0.DEMO_HARDWARE_SECRET) : null) ?? generateP256Keypair()
   const hardwareHex = Buffer.from(hardware.compressedPublicKey).toString('hex')
-  log('hardware pubkey (vault-enrolled)', `${hardwareHex.slice(0, 24)}…`)
-  const { appendFileSync, writeFileSync } = await import('node:fs')
+  log('hardware pubkey', `${hardwareHex.slice(0, 24)}…`)
+  const { appendFileSync } = await import('node:fs')
+  if (!agentEnv0.DEMO_HARDWARE_SECRET) {
+    appendFileSync(new URL('../.env', import.meta.url).pathname, `DEMO_HARDWARE_SECRET=${Buffer.from(hardware.privateKeyDer).toString('base64')}\n`)
+    console.log('  (hardware private key persisted to aegis-agent/.env — gitignored)')
+  }
   appendFileSync(new URL('../.env', import.meta.url).pathname, `DEMO_HARDWARE_PUBKEY_HEX=${hardwareHex}\nDEMO_OWNER_PUBKEY=${ownerAddress}\n`)
 
   const rpc = createSolanaRpc(SOLANA_RPC)
@@ -141,13 +180,13 @@ async function main(): Promise<void> {
       (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
     )
     for (const ix of instructions) message = appendTransactionMessageInstruction(ix, message as never) as typeof message
-    const tx = await signTransactionMessageWithSigners(message)
+    const tx = await signTransactionMessageWithSigners(message as never)
     await sendAndConfirm(tx as never, { commitment: 'confirmed' })
     return (await import('@solana/kit')).getSignatureFromTransaction(tx)
   }
 
   const accountExists = async (address: string): Promise<boolean> => {
-    const info = await rpc.getAccountInfo(address as never).send()
+    const info = await rpc.getAccountInfo(address as never, { encoding: 'base64' }).send()
     return info.value !== null
   }
 
@@ -158,7 +197,6 @@ async function main(): Promise<void> {
   const readFaucetMint = async (faucetPda: string): Promise<string | null> => {
     const info = await rpc.getAccountInfo(faucetPda as never, { encoding: 'base64' }).send()
     if (!info.value) return null
-    // FaucetAuthority: disc(8) kind(1) mint(32) ...
     return decodeBase58(new Uint8Array(Buffer.from(info.value.data[0], 'base64').subarray(9, 41)))
   }
 
@@ -245,15 +283,31 @@ async function main(): Promise<void> {
     log('vault initialized + funded', `${vaultPda} sig ${sig4.slice(0, 16)}…`)
   }
 
-  // 4) Agent escrow.
+  // 4) Rotate the vault's hardware key to the persisted demo key when needed.
+  const vault = await fetchAegisVault(rpc, vaultPda as never)
+  const enrolledHex = Buffer.from(vault.data.hardwarePubkey).toString('hex')
+  if (enrolledHex !== hardwareHex) {
+    const sig5 = await send([
+      getSetHardwarePubkeyInstruction({
+        owner: ownerSigner,
+        vault: vaultPda as never,
+        hardwarePubkey: hardware.compressedPublicKey,
+      }),
+    ])
+    log('hardware key rotated onchain', `sig ${sig5.slice(0, 16)}…`)
+  } else {
+    log('hardware key already enrolled', hardwareHex.slice(0, 24) + '…')
+  }
+
+  // 5) Agent escrow.
   const agentEnv = readEnvFile(new URL('../.env', import.meta.url).pathname)
   if (agentEnv.AGENT_SECRET_KEY) {
     const agentKeypair = nacl.sign.keyPair.fromSecretKey(base58Decode(agentEnv.AGENT_SECRET_KEY))
     const agentAddress = base58Encode(agentKeypair.publicKey)
     const agentEscrowAta = (await findAtaAddress(agentAddress, safeMintAddress))[0]
     if (!(await accountExists(agentEscrowAta))) {
-      const sig5 = await send([buildCreateAtaInstruction({ payer: payerAddress, ata: agentEscrowAta, owner: agentAddress, mint: safeMintAddress })])
-      log('agent escrow created', `${agentAddress} sig ${sig5.slice(0, 16)}…`)
+      const sig6 = await send([buildCreateAtaInstruction({ payer: payerAddress, ata: agentEscrowAta, owner: agentAddress, mint: safeMintAddress })])
+      log('agent escrow created', `${agentAddress} sig ${sig6.slice(0, 16)}…`)
     } else {
       log('agent escrow already exists', agentAddress)
     }
@@ -266,9 +320,10 @@ async function main(): Promise<void> {
   console.log(`DEVNET_RISKY_MINT=${riskyMintAddress}`)
   console.log(`VAULT_PUBKEY=${vaultPda}`)
   console.log(`(oracle=${oracleAddress}, owner=${ownerAddress})`)
-  void lamports
-  void base58Decode
-  void writeFileSync
+}
+
+function decodeBase58(bytes: Uint8Array): string {
+  return base58Encode(bytes)
 }
 
 main().catch((error) => {

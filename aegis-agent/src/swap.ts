@@ -67,6 +67,20 @@ export interface Kit {
   sendAndConfirm: ReturnType<typeof sendAndConfirmTransactionFactory>
 }
 
+/**
+ * Sends the transaction using base64 wire encoding — devnet/mainnet RPCs
+ * reject base58-encoded payloads larger than 128 bytes.
+ */
+export async function sendTx(
+  kit: Kit,
+  tx: Awaited<ReturnType<typeof signTransactionMessageWithSigners>>,
+): Promise<string> {
+  const { getBase64EncodedWireTransaction } = await import('@solana/kit')
+  const wire = getBase64EncodedWireTransaction(tx as never)
+  await kit.sendAndConfirm(wire as never, { commitment: 'confirmed' })
+  return (await import('@solana/kit')).getSignatureFromTransaction(tx)
+}
+
 export function createKit(rpcUrl: string): Kit {
   const rpc = createSolanaRpc(rpcUrl)
   const rpcSubscriptions = createSolanaRpcSubscriptions(rpcUrl.replace(/^http/, 'ws'))
@@ -236,8 +250,8 @@ export async function ensureSwapAccounts(
   ctx: Pick<SwapContext, 'vaultPda' | 'quoteMint' | 'targetMint' | 'escrowAta' | 'vaultDestAta' | 'agentAddress'>,
 ): Promise<void> {
   const [escrowInfo, destInfo] = await Promise.all([
-    kit.rpc.getAccountInfo(ctx.escrowAta as never).send(),
-    kit.rpc.getAccountInfo(ctx.vaultDestAta as never).send(),
+    kit.rpc.getAccountInfo(ctx.escrowAta as never, { encoding: 'base64' }).send(),
+    kit.rpc.getAccountInfo(ctx.vaultDestAta as never, { encoding: 'base64' }).send(),
   ])
   const ixs: Instruction[] = []
   if (!escrowInfo.value) {
@@ -248,7 +262,7 @@ export async function ensureSwapAccounts(
   }
   if (ixs.length === 0) return
   const tx = await compileAndSign(kit, agent.kitSigner, ixs)
-  await kit.sendAndConfirm(tx as never, { commitment: 'confirmed' })
+  await sendTx(kit, tx as never)
 }
 
 /** Live token balance of a token account (null when it does not exist). */
