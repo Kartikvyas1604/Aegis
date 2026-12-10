@@ -1,0 +1,5 @@
+<resources>
+  <string name="app_name">AEGIS</string>
+  <string name="aegis_widget_description">Live vault value, hourly hard-cap meter and blocked-attack count.</string>
+  <string name="expo_system_ui_user_interface_style" translatable="false">automatic</string>
+</resources>

@@ -29,8 +29,6 @@ class WidgetConfigModule : Module() {
         val context = appContext.reactContext ?: throw IllegalStateException("no context")
         val intent = Intent(context, AegisWidgetProvider::class.java).setAction(AegisWidgetProvider.ACTION_REFRESH)
         context.sendBroadcast(intent)
-        void AppWidgetManager
-        void ComponentName
         promise.resolve(true)
       } catch (error: Throwable) {
         promise.reject("WIDGET_REFRESH_FAILED", error.message ?: "widget refresh failed", error)

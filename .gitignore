@@ -57,11 +57,28 @@ web-build/
 expo-env.d.ts
 .metro-health-check*
 app-example
-# Generated native folders are reproducible via `expo prebuild`
+# Generated native folders are reproducible via `expo prebuild`, EXCEPT the
+# hand-authored native sources below (widget, manifest edits, res) which are
+# whitelisted with `!` rules so a fresh clone compiles cleanly.
 /ios
-/android
-# (Prebuilt native module sources we author ourselves — android/app/src, ios/…
-# — are force-added where needed; see `git add -f` notes in the README.)
+/android/*
+!/android/app/
+/android/app/build/
+/android/app/src/main/java/com/anonymous/aegis/MainActivity.kt
+/android/app/src/main/java/com/anonymous/aegis/MainApplication.kt
+!/android/app/src/main/java/com/anonymous/aegis/widget/
+!/android/app/src/main/res/
+/android/app/src/main/res/mipmap*
+/android/app/src/main/res/drawable*
+!/android/app/src/main/AndroidManifest.xml
+!/android/app/build.gradle
+!/android/build.gradle
+!/android/gradle.properties
+!/android/settings.gradle
+!/android/gradlew
+!/android/gradlew.bat
+!/android/gradle/
+!/android/gradle/wrapper/
 
 # ---- Rust / Anchor workspace ------------------------------------------------
 /anchor/.anchor
