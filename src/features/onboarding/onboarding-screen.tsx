@@ -39,9 +39,11 @@ const MIN_POOL_LIQUIDITY_USD_E6 = 1_000_000n // $1.00
 const MAX_TOP10_HOLDER_BPS = 8_000 // 80%
 
 /**
- * Builds the real initialize_vault input: the hardware key from the native
- * module when available, else the demo devnet key (gitignored env); the
- * oracle pubkey from env (printed by aegis-proxy at boot).
+ * Builds the real initialize_vault input: the hardware key comes from the
+ * device's AndroidKeyStore via the Secp256r1Module (public-key export does
+ * NOT require user authentication, so enrollment is instant); the oracle
+ * pubkey comes from env (printed by aegis-proxy at boot). No software keys,
+ * no node:crypto — the module is always present in the Android build.
  */
 async function buildInitializeInput() {
   const { getExpoPublicEnvVariable } = await import('../../utils/env')
@@ -49,35 +51,20 @@ async function buildInitializeInput() {
   if (!oracle) {
     throw new Error('EXPO_PUBLIC_ATTESTATION_ORACLE is not set — copy the oracle pubkey printed by aegis-proxy into .env.')
   }
-  let hardwarePubkeyHex: string
-  try {
-    const { isHardwareSignerAvailable, signIntentWithHardwareChip } = await import('../../solana/hardware')
-    if (isHardwareSignerAvailable()) {
-      // Signing the demo intent proves the chip key; the 128-byte probe
-      // intent binds this vault during enroll (nonce 0 probe is not a swap).
-      const probe = new Uint8Array(128)
-      const { base58ToBytes } = await import('../../solana/swapBuilder')
-      probe.set(base58ToBytes('11111111111111111111111111111111'), 0)
-      const sig = await signIntentWithHardwareChip(probe)
-      // The compressed pubkey travels with the signature.
-      hardwarePubkeyHex = sig.hardwarePubkeyHex
-    } else {
-      throw new Error('module-unavailable')
-    }
-  } catch {
-    const demoSecret = getExpoPublicEnvVariable('EXPO_PUBLIC_DEMO_HARDWARE_SECRET')
-    if (!demoSecret) {
-      throw new Error(
-        'No hardware signer in this build and no demo key configured (EXPO_PUBLIC_DEMO_HARDWARE_SECRET).',
-      )
-    }
-    const { loadDemoHardwareKey } = await import('../../utils/hardware-key')
-    const demoKey = loadDemoHardwareKey(demoSecret)
-    if (!demoKey) throw new Error('Demo hardware key is corrupt.')
-    hardwarePubkeyHex = demoKey.hardwarePubkeyHex
+  const { getHardwareAvailability } = await import('../../solana/hardware')
+  const availability = await getHardwareAvailability()
+  if (!availability.available) {
+    throw new Error(
+      availability.reason === 'NO_CREDENTIALS_ENROLLED'
+        ? 'No screen lock enrolled on this device — set a PIN or fingerprint in Android Settings, then retry (1-tap: opens Settings).'
+        : 'Hardware signer unavailable: ' + (availability.reason ?? 'unknown reason'),
+    )
+  }
+  if (!availability.hardwarePubkeyHex) {
+    throw new Error('Hardware chip did not export its public key.')
   }
   return {
-    hardwarePubkeyHex,
+    hardwarePubkeyHex: availability.hardwarePubkeyHex,
     attestationOracle: oracle,
     hardCapQuotePerHour: HARD_CAP_QUOTE_PER_HOUR,
     maxAutonomousUsdPerHourE6: MAX_AUTONOMOUS_USD_PER_HOUR_E6,

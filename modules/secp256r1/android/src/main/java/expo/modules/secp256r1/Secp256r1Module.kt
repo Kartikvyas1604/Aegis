@@ -1,17 +1,13 @@
 package expo.modules.secp256r1
 
-import android.app.Activity
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.Base64
-import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricPrompt
 import androidx.fragment.app.FragmentActivity
 import expo.modules.kotlin.Promise
-import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.math.BigInteger
@@ -46,13 +42,18 @@ class Secp256r1Module : Module() {
 
     AsyncFunction("isAvailable") { promise: Promise ->
       try {
-        val context = appContext.reactContext ?: throw CodedException("NO_CONTEXT", "Application context unavailable")
+        val context = appContext.reactContext ?: throw IllegalStateException("Application context unavailable")
         val keyPair = ensureHardwareKey(context)
-        val canAuthenticate = canAuthenticate(context)
-        if (!canAuthenticate) {
+        if (!canAuthenticate(context)) {
           // The key exists but no biometric/credential is enrolled — the
           // prompt would fail; surface honestly so the UI can explain.
-          promise.resolve(mapOf("available" to false, "reason" to "NO_CREDENTIALS_ENROLLED"))
+          promise.resolve(
+            mapOf(
+              "available" to false,
+              "reason" to "NO_CREDENTIALS_ENROLLED",
+              "hardwarePubkeyHex" to hex(compressP256PublicKey(keyPair)),
+            ),
+          )
           return@AsyncFunction
         }
         promise.resolve(
@@ -69,8 +70,8 @@ class Secp256r1Module : Module() {
 
     AsyncFunction("signIntent") { rawBytesHex: String, promptTitle: String, promptSubtitle: String, promise: Promise ->
       try {
-        val context = appContext.reactContext ?: throw CodedException("NO_CONTEXT", "Application context unavailable")
-        val activity = requireNotNull(currentActivity(context)) { "No foreground activity for the biometric prompt" }
+        val context = appContext.reactContext ?: throw IllegalStateException("Application context unavailable")
+        val activity = appContext.currentActivity ?: throw IllegalStateException("No foreground activity for the biometric prompt")
         if (!canAuthenticate(context)) {
           promise.reject("NO_CREDENTIALS_ENROLLED", "No biometric or device credential is enrolled on this device.", null)
           return@AsyncFunction
@@ -81,11 +82,13 @@ class Secp256r1Module : Module() {
           promise.reject("BAD_INTENT", "The canonical co-sign intent must be exactly 128 bytes", null)
           return@AsyncFunction
         }
-        // BiometricPrompt on a fragment activity (Expo activities are fragment
-        // activities; fall back to plain activity support via support helper).
         val fragmentActivity = activity as? FragmentActivity
         if (fragmentActivity == null) {
-          promise.reject("NO_FRAGMENT_ACTIVITY", "The foreground activity cannot host BiometricPrompt", null)
+          promise.reject(
+            "NO_FRAGMENT_ACTIVITY",
+            "The foreground activity (${activity.localClassName}) cannot host BiometricPrompt",
+            null,
+          )
           return@AsyncFunction
         }
         val prompt = BiometricPrompt(
@@ -120,7 +123,11 @@ class Secp256r1Module : Module() {
               or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL,
           )
           .build()
-        prompt.authenticate(promptInfo)
+        // BiometricPrompt.authenticate() MUST be called on the main (UI)
+        // thread — Expo module async functions run on a background thread.
+        fragmentActivity.runOnUiThread {
+          prompt.authenticate(promptInfo)
+        }
       } catch (error: Throwable) {
         promise.reject("SIGN_SETUP_FAILED", error.message ?: "signing setup failed", error)
       }
@@ -177,30 +184,6 @@ class Secp256r1Module : Module() {
     return code == BiometricManager.BIOMETRIC_SUCCESS
   }
 
-  private fun currentActivity(context: Context): Activity? {
-    val method = context.javaClass
-    return try {
-      val activityThread = Class.forName("android.app.ActivityThread")
-      val currentActivityThread = activityThread.getMethod("currentActivityThread").invoke(null)
-      val activitiesField = currentActivityThread.javaClass.getDeclaredField("mActivities")
-      activitiesField.isAccessible = true
-      val activities = activitiesField.get(currentActivityThread) as Map<*, *>
-      for (record in activities.values) {
-        val recordClass = record.javaClass
-        val pausedField = recordClass.getDeclaredField("paused")
-        pausedField.isAccessible = true
-        if (!pausedField.getBoolean(record)) {
-          val activityField = recordClass.getDeclaredField("activity")
-          activityField.isAccessible = true
-          return activityField.get(record) as Activity
-        }
-      }
-      null
-    } catch (error: Throwable) {
-      null
-    }
-  }
-
   /** SHA256withECDSA over the raw bytes, then DER → 64-byte low-S (r||s). */
   private fun signRaw(keyPair: KeyPair, rawBytes: ByteArray): ByteArray {
     val signature = Signature.getInstance("SHA256withECDSA")
@@ -250,10 +233,7 @@ class Secp256r1Module : Module() {
     return byteArrayOf(prefix) + xBytes
   }
 
-  private fun hex(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP).let {
-    // Hex via manual join to avoid Base64 ambiguity in consumers.
-    bytes.joinToString("") { b -> "%02x".format(b) }
-  }
+  private fun hex(bytes: ByteArray): String = bytes.joinToString("") { b -> "%02x".format(b) }
 
   private fun hexToBytes(hex: String): ByteArray {
     val clean = hex.removePrefix("0x")
@@ -262,10 +242,5 @@ class Secp256r1Module : Module() {
       out[i] = ((Character.digit(clean[i * 2], 16) shl 4) + Character.digit(clean[i * 2 + 1], 16)).toByte()
     }
     return out
-  }
-
-  @Suppress("unused")
-  private fun unusedAppCompatActivityCompat(activity: AppCompatActivity) {
-    // Reference kept intentionally: some Expo shells provide AppCompatActivity.
   }
 }

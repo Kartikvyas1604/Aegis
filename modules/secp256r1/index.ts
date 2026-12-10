@@ -7,6 +7,11 @@
  *   4. normalizes the DER signature to 64-byte low-S (r||s),
  *   5. exports the 33-byte compressed public key.
  * The app then wraps them into the Secp256r1SigVerify precompile instruction.
+ *
+ * Contract (mirrors Secp256r1Module.kt):
+ *   isAvailable() -> { available, hardwarePubkeyHex, strongBox?, reason? }
+ *   signIntent(rawBytesHex, promptTitle, promptSubtitle)
+ *     -> { secp256r1SigHex, hardwarePubkeyHex }
  */
 
 import { requireOptionalNativeModule } from 'expo'
@@ -18,48 +23,59 @@ export interface HardwareSignature {
   hardwarePubkeyHex: string
 }
 
-export interface Secp256r1NativeModule {
-  /** True when the device has a hardware-backed P-256 key store available. */
-  isAvailable(): Promise<boolean>
-  /**
-   * Signs the exact message bytes (the canonical 128-byte co-sign intent)
-   * with the hardware key after a biometric/credential prompt.
-   */
-  signIntent(rawBytesHex: string): Promise<HardwareSignature>
+export interface HardwareAvailability {
+  available: boolean
+  /** The enrolled 33-byte compressed public key (export does not need auth). */
+  hardwarePubkeyHex?: string
+  strongBox?: boolean
+  reason?: string
 }
 
-type NativeModuleShape = Partial<Secp256r1NativeModule> | null
-
-const native = requireOptionalNativeModule('Secp256r1') as NativeModuleShape
-
-function assertNative(): Secp256r1NativeModule {
-  if (!native) throw new HardwareSignerUnavailableError()
-  return native as Secp256r1NativeModule
+interface Secp256r1NativeModule {
+  isAvailable(): Promise<HardwareAvailability>
+  signIntent(rawBytesHex: string, promptTitle: string, promptSubtitle: string): Promise<HardwareSignature>
 }
 
-export function isHardwareSignerAvailable(): boolean {
+const native = requireOptionalNativeModule('Secp256r1') as Partial<Secp256r1NativeModule> | null
+
+export function isHardwareSignerModuleInstalled(): boolean {
   return native !== null
 }
 
 export class HardwareSignerUnavailableError extends Error {
-  constructor() {
+  constructor(message?: string) {
     super(
-      'Hardware signer is not available in this build (Secp256r1Module not installed) — run `pnpm android:build` to include the native module.',
+      message ??
+        'Hardware signer is not available in this build (Secp256r1Module not installed) — run `pnpm android:build` to include the native module.',
     )
     this.name = 'HardwareSignerUnavailableError'
   }
 }
 
+function assertNative(): Secp256r1NativeModule {
+  if (!native?.isAvailable || !native.signIntent) throw new HardwareSignerUnavailableError()
+  return native as Secp256r1NativeModule
+}
+
+/** Hardware availability + the enrolled compressed public key (no auth needed). */
+export async function isHardwareSignerAvailable(): Promise<HardwareAvailability> {
+  return assertNative().isAvailable()
+}
+
 /**
- * Signs the canonical 128-byte co-sign intent with the device's hardware
- * enclave via `SHA256withECDSA` (biometric-gated). Returns the normalized
- * signature + compressed pubkey for the Secp256r1SigVerify precompile.
+ * Signs the exact message bytes (the canonical 128-byte co-sign intent) with
+ * the hardware key after a biometric/credential prompt.
  */
-export async function signIntentWithHardwareChip(raw128Bytes: Uint8Array): Promise<HardwareSignature> {
-  const nativeModule = assertNative()
+export async function signIntentWithHardwareChip(
+  raw128Bytes: Uint8Array,
+  promptTitle = 'Approve with hardware chip',
+  promptSubtitle = 'Your hardware key signs this exact trade intent',
+): Promise<HardwareSignature> {
   if (raw128Bytes.length !== 128) {
     throw new Error(`The co-sign intent must be exactly 128 bytes (got ${raw128Bytes.length})`)
   }
   const hex = Buffer.from(raw128Bytes).toString('hex')
-  return nativeModule.signIntent!(hex)
+  return assertNative().signIntent(hex, promptTitle, promptSubtitle)
 }
+
+export type { HardwareSignature as HardwareSignatureType }

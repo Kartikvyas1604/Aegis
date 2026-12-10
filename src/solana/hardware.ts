@@ -7,20 +7,26 @@
  *   4. normalizes the DER signature to 64-byte low-S (r||s),
  *   5. exports the 33-byte compressed public key.
  * The app then wraps them into the Secp256r1SigVerify precompile instruction.
+ *
+ * There is NO software fallback here: on a real Seeker the chip is always
+ * present; on an emulator the DEVICE_CREDENTIAL path (PIN) covers it. Honest
+ * unavailability surfaces as a thrown error the UI can decode.
  */
 
 import {
   isHardwareSignerAvailable as nativeIsAvailable,
+  signIntentWithHardwareChip as nativeSignIntent,
   HardwareSignerUnavailableError,
+  type HardwareAvailability,
   type HardwareSignature,
 } from '../../modules/secp256r1'
 
-export interface HardwareAvailability {
-  available: boolean
-  reason?: string
-}
+export interface HardwareAvailabilityInfo extends HardwareAvailability {}
 
-export function isHardwareSignerAvailable(): boolean {
+export { isHardwareSignerModuleInstalled } from '../../modules/secp256r1'
+
+/** Hardware availability + the enrolled compressed public key (no auth needed). */
+export async function getHardwareAvailability(): Promise<HardwareAvailability> {
   return nativeIsAvailable()
 }
 
@@ -32,9 +38,10 @@ export type { HardwareSignature }
  * enclave via `SHA256withECDSA` (biometric-gated). Returns the normalized
  * signature + compressed pubkey for the Secp256r1SigVerify precompile.
  */
-export async function signIntentWithHardwareChip(raw128Bytes: Uint8Array): Promise<HardwareSignature> {
-  // Late-bind the native module so the iOS bundle (which drops the Android
-  // native code) still imports this module without crashing.
-  const { signIntentWithHardwareChip: nativeSign } = await import('../../modules/secp256r1')
-  return nativeSign(raw128Bytes)
+export async function signIntentWithHardwareChip(
+  raw128Bytes: Uint8Array,
+  promptTitle?: string,
+  promptSubtitle?: string,
+): Promise<HardwareSignature> {
+  return nativeSignIntent(raw128Bytes, promptTitle, promptSubtitle)
 }
