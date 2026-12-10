@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Hono } from 'hono'
-import type { CoingeckoClient } from './coingecko'
+import type { CoingeckoClient, PoolEntry } from './coingecko'
 import type { RiskEngine } from './riskEngine'
 import type { CoSignRelay } from './coSignRelay'
 import type { SolanaReader } from './solanaReader'
@@ -103,7 +103,10 @@ export function createRoutes(app: Hono, deps: RouteDeps): void {
     if (!query.success) return badRequest(c, query.error)
     try {
       const report = await riskEngine.analyze(query.data.mint)
-      return c.json(report)
+      // The raw attestation bytes travel only through /api/attest.
+      const { attestation: _attestation, ...publicReport } = report as unknown as Record<string, unknown>
+      void _attestation
+      return c.json(publicReport)
     } catch (error) {
       return coingeckoError(c, error)
     }
@@ -137,7 +140,7 @@ export function createRoutes(app: Hono, deps: RouteDeps): void {
       const riskMint = riskEngine.resolveRiskMint(query.data.mint)
       const pools = await cg.tokenPools(riskMint)
       const deepest = deepestPoolFor(pools)
-      if (!deepest) {
+      if (!deepest?.address) {
         return c.json({ error: { code: 'COINGECKO_DATA_MISSING', message: `No live pool found for ${riskMint}` } }, 503)
       }
       const candles = await cg.poolOhlcvMinute(deepest.address, query.data.limit)
@@ -320,11 +323,11 @@ export function createRoutes(app: Hono, deps: RouteDeps): void {
 // helpers
 // ---------------------------------------------------------------------------
 
-function deepestPoolFor(pools: Array<{ address: string; reserve_in_usd?: number }>): { address: string; reserve_in_usd?: number } | null {
-  return pools.reduce<{ address: string; reserve_in_usd?: number } | null>((best, pool) => {
-    const liquidity = pool.reserve_in_usd ?? 0
-    if (liquidity <= 0) return best
-    if (!best || (best.reserve_in_usd ?? 0) < liquidity) return pool
+function deepestPoolFor(pools: PoolEntry[]): PoolEntry | null {
+  return pools.reduce<PoolEntry | null>((best, pool) => {
+    const liquidity = Number(pool.reserve_in_usd ?? 0)
+    if (!Number.isFinite(liquidity) || liquidity <= 0) return best
+    if (!best || Number(best.reserve_in_usd ?? 0) < liquidity) return pool
     return best
   }, null)
 }

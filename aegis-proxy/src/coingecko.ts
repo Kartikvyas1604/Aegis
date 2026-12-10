@@ -107,35 +107,48 @@ export class CoingeckoClient {
   }
 
   // -- Onchain Analyst endpoints (spec 4A) ----------------------------------
+  // All shapes below verified against the live pro-api (data.attributes
+  // JSON:API envelopes; numeric fields arrive as strings).
 
   /** GET /onchain/simple/networks/solana/token_price/{addresses} */
   async tokenPrices(addresses: string[]): Promise<Record<string, { usd: number; usd_market_cap?: number; h24_change_usd?: number }>> {
     const data = await this.cached(`price:${addresses.join(',')}`, 10_000, () =>
-      this.fetchJson<Record<string, { usd: number; usd_market_cap?: number; h24_change_usd?: number }>>(
+      this.fetchJson<{ data: { attributes: { token_prices?: Record<string, string> } } }>(
         `/onchain/simple/networks/solana/token_price/${addresses.join(',')}`,
       ),
     )
-    return data
+    const prices: Record<string, { usd: number; usd_market_cap?: number; h24_change_usd?: number }> = {}
+    for (const [mint, value] of Object.entries(data.data?.attributes?.token_prices ?? {})) {
+      const usd = Number(value)
+      if (Number.isFinite(usd)) prices[mint] = { usd }
+    }
+    return prices
   }
 
   /** GET /onchain/networks/solana/tokens/{address}/info */
   async tokenInfo(address: string): Promise<TokenInfo> {
     return this.cached(`info:${address}`, 60_000, () =>
-      this.fetchJson<{ data: TokenInfo }>(`/onchain/networks/solana/tokens/${address}/info`).then((r) => r.data),
+      this.fetchJson<{ data: { attributes: TokenInfo } }>(`/onchain/networks/solana/tokens/${address}/info`).then(
+        (r) => r.data.attributes,
+      ),
     )
   }
 
   /** GET /onchain/networks/solana/tokens/{address}/pools?page=1 */
   async tokenPools(address: string): Promise<PoolEntry[]> {
     return this.cached(`pools:${address}`, 10_000, () =>
-      this.fetchJson<{ data: PoolEntry[] }>(`/onchain/networks/solana/tokens/${address}/pools?page=1`).then((r) => r.data),
+      this.fetchJson<{ data: Array<{ attributes: PoolEntry }> }>(`/onchain/networks/solana/tokens/${address}/pools?page=1`).then(
+        (r) => r.data.map((p) => p.attributes),
+      ),
     )
   }
 
   /** GET /onchain/networks/solana/tokens/{address}/top_holders?holders=10 */
   async topHolders(address: string): Promise<TopHolder[]> {
     return this.cached(`holders:${address}`, 60_000, () =>
-      this.fetchJson<{ data: TopHolder[] }>(`/onchain/networks/solana/tokens/${address}/top_holders?holders=10`).then((r) => r.data),
+      this.fetchJson<{ data: { attributes: { holders: TopHolder[] } } }>(`/onchain/networks/solana/tokens/${address}/top_holders?holders=10`).then(
+        (r) => r.data.attributes.holders ?? [],
+      ),
     )
   }
 
@@ -143,14 +156,16 @@ export class CoingeckoClient {
   async poolOhlcvMinute(pool: string, limit: number): Promise<OhlcvCandle[]> {
     const clamped = Math.min(Math.max(limit, 1), 1000)
     return this.cached(`ohlcv:${pool}:${clamped}`, 10_000, () =>
-      this.fetchJson<{ data: OhlcvPayload }>(`/onchain/networks/solana/pools/${pool}/ohlcv/minute?limit=${clamped}`).then(
-        (r) => {
-          const prices = r.data?.prices ?? []
-          return prices.map((entry) => {
-            const [timestamp, open, high, low, close] = entry
-            return { timestamp, open, high, low, close }
-          })
-        },
+      this.fetchJson<{ data: { attributes: { ohlcv_list?: Array<[number, number, number, number, number, number?]> } } }>(
+        `/onchain/networks/solana/pools/${pool}/ohlcv/minute?limit=${clamped}`,
+      ).then((r) =>
+        (r.data.attributes.ohlcv_list ?? []).map((entry) => ({
+          timestamp: entry[0],
+          open: entry[1],
+          high: entry[2],
+          low: entry[3],
+          close: entry[4],
+        })),
       ),
     )
   }
@@ -158,46 +173,50 @@ export class CoingeckoClient {
   /** GET /onchain/networks/solana/wallets/{address}/pnl */
   async walletPnl(address: string): Promise<WalletPnl> {
     return this.cached(`pnl:${address}`, 10_000, () =>
-      this.fetchJson<{ data: WalletPnl }>(`/onchain/networks/solana/wallets/${address}/pnl`).then((r) => r.data),
+      this.fetchJson<{ data: { attributes: WalletPnl } }>(`/onchain/networks/solana/wallets/${address}/pnl`).then(
+        (r) => r.data.attributes,
+      ),
     )
   }
 }
 
 export interface TokenInfo {
-  id?: string
+  address?: string
   name?: string
   symbol?: string
-  gt_score?: number
+  /** 'yes' | 'no' | 'unknown' on the live API. */
   mint_authority?: string | null
+  /** 'yes' | 'no' | 'unknown' on the live API. */
   freeze_authority?: string | null
-  is_honeypot?: boolean | null
-  image?: string
+  /** 'yes' | 'no' | 'unknown' on the live API. */
+  is_honeypot?: string | boolean | null
+  gt_score?: number | string
+  image_url?: string
   coingecko_coin_id?: string | null
-  description?: string
 }
 
 export interface PoolEntry {
-  id: string
-  address: string
+  id?: string
+  address?: string
   name?: string
-  reserve_in_usd?: number
-  base_token_price_usd?: number
-  quote_token_price_usd?: number
+  /** String-encoded decimal on the live API. */
+  reserve_in_usd?: number | string
+  base_token_price_usd?: number | string
+  quote_token_price_usd?: number | string
   price_change_percentage?: Record<string, number | null>
-  base_token?: { address: string }
-  quote_token?: { address: string }
-  volume_usd?: Record<string, number>
+  volume_usd?: Record<string, number | string>
 }
 
 export interface TopHolder {
-  address: string
-  share_percentage?: number
-  is_contract?: boolean
+  rank?: number
+  address?: string
+  /** String-encoded percent share on the live API. */
+  percentage?: number | string
+  amount?: string
+  value?: string
 }
 
-export interface OhlcvPayload {
-  prices?: Array<[number, number, number, number, number]>
-}
+
 
 export interface OhlcvCandle {
   timestamp: number

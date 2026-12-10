@@ -1,6 +1,6 @@
 import nacl from 'tweetnacl'
 import * as bs58 from './base58'
-import { CoingeckoClient, type PoolEntry, type TokenInfo } from './coingecko'
+import { CoingeckoClient, type PoolEntry, type TokenInfo, type TopHolder } from './coingecko'
 
 /**
  * Risk engine (spec 4B + 4C): computes the human-readable RiskReport AND the
@@ -63,7 +63,10 @@ export class RiskEngine {
     return mint // mainnet mints pass through unchanged
   }
 
-  /** Full live breakdown for one token (all inputs from CoinGecko). */
+  /** Full live breakdown for one token (all inputs from CoinGecko).
+   * The devnet→mainnet mapping is used ONLY to fetch risk data; the returned
+   * report and the signed attestation bind the ORIGINAL (caller) mint, which
+   * is what the vault program verifies against the swap target. */
   async analyze(tokenMint: string): Promise<RiskReport> {
     const riskMint = this.resolveRiskMint(tokenMint)
 
@@ -79,40 +82,40 @@ export class RiskEngine {
       throw new CoingeckoDataError(`No live CoinGecko price for ${riskMint}`)
     }
 
-    // Deepest pool liquidity (live).
+    // Deepest pool liquidity (live, string-encoded on the wire).
     const deepest = deepestPool(pools)
     if (!deepest) throw new CoingeckoDataError(`No live CoinGecko pool for ${riskMint}`)
 
-    const top10Bps = holders ? Math.round(holdersConcentration(holders) * 100) : 10_000
+    // Fail-closed concentration: missing holder data counts as maximum risk
+    // (10_000 bps) so the vault blocks the trade instead of guessing.
+    const top10Bps = holders && holders.length > 0 ? Math.round(holdersConcentration(holders) * 100) : 10_000
     const flags = readFlags(info)
     const gtScore = Number(info.gt_score ?? 0)
 
-    // 24h change: pool price change first, else CG price field.
-    const change = typeof deepest.price_change_percentage?.h24 === 'number'
-      ? deepest.price_change_percentage.h24
-      : typeof price.h24_change_usd === 'number' && price.usd !== 0
-        ? (price.h24_change_usd / price.usd) * 100
-        : 0
+    // 24h change from the deepest pool's live percentage series.
+    const h24 = deepest.price_change_percentage?.h24
+    const change = typeof h24 === 'number' ? h24 : 0
 
-    const level = deriveLevel({ flags, top10Bps, liquidityUsd: deepest.reserve_in_usd ?? 0, gtScore })
+    const liquidityUsd = Number(deepest.reserve_in_usd ?? 0)
+    const level = deriveLevel({ flags, top10Bps, liquidityUsd, gtScore })
 
     const expiresAtTs = Math.floor(Date.now() / 1000) + 25 // inside the 30s fail-closed window
     const attestation = buildAttestation({
       vault: '', // filled by the caller (POST /api/attest binds the vault)
-      tokenMint: riskMint,
+      tokenMint,
       quotePriceUsdE6: toU6(price.usd),
-      poolLiquidityUsdE6: toU6(deepest.reserve_in_usd ?? 0),
+      poolLiquidityUsdE6: toU6(Number(deepest.reserve_in_usd ?? 0)),
       top10Bps: Math.min(top10Bps, 0xffff),
       riskFlags: flagsToInt(flags),
       expiresAtTs,
     })
 
     return {
-      tokenMint: riskMint,
+      tokenMint,
       symbol: info.symbol ?? riskMint.slice(0, 6),
       priceUsd: price.usd,
       priceChange24hPct: change,
-      poolLiquidityUsd: deepest.reserve_in_usd ?? 0,
+      poolLiquidityUsd: Number(deepest.reserve_in_usd ?? 0),
       top10Bps,
       gtScore,
       flags,
@@ -147,25 +150,31 @@ export class CoingeckoDataError extends Error {
 
 export function deepestPool(pools: PoolEntry[]): PoolEntry | null {
   return pools.reduce<PoolEntry | null>((best, pool) => {
-    const liquidity = pool.reserve_in_usd ?? 0
-    if (liquidity <= 0) return best
-    if (!best || (best.reserve_in_usd ?? 0) < liquidity) return pool
+    const liquidity = Number(pool.reserve_in_usd ?? 0)
+    if (!Number.isFinite(liquidity) || liquidity <= 0) return best
+    if (!best || Number(best.reserve_in_usd ?? 0) < liquidity) return pool
     return best
   }, null)
 }
 
-export function holdersConcentration(holders: Array<{ share_percentage?: number }>): number {
+export function holdersConcentration(holders: TopHolder[]): number {
   const sum = holders
     .slice(0, 10)
-    .reduce((acc, holder) => acc + (typeof holder.share_percentage === 'number' ? holder.share_percentage : 0), 0)
-  return Math.min(sum, 100)
+    .reduce((acc, holder) => acc + (holder.percentage != null ? Number(holder.percentage) : 0), 0)
+  return Number.isFinite(sum) ? Math.min(sum, 100) : 100
 }
 
 export function readFlags(info: TokenInfo): RiskFlags {
+  // The live API encodes authority/honeypot as 'yes' | 'no' | 'unknown'.
+  // 'unknown' is treated as the safe default for mint/freeze (CoinGecko's
+  // explicit not-applicable) but NOT for honeypot — unknown honeypot status
+  // on a low-score token is handled by deriveLevel via gt_score.
+  const isYes = (value: string | boolean | null | undefined): boolean =>
+    value === true || value === 'yes'
   return {
-    mintable: info.mint_authority != null && info.mint_authority !== '',
-    freezable: info.freeze_authority != null && info.freeze_authority !== '',
-    honeypot: info.is_honeypot === true,
+    mintable: isYes(info.mint_authority),
+    freezable: isYes(info.freeze_authority),
+    honeypot: isYes(info.is_honeypot),
   }
 }
 

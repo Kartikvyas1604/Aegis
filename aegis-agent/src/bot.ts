@@ -18,6 +18,7 @@ import {
   quoteConstantProduct,
   readAmmPool,
   readVaultState,
+  sendTx,
   tokenBalance,
 } from './swap'
 import { base58Decode, base58Encode, findAtaAddress } from './precompiles'
@@ -45,14 +46,15 @@ export interface BotOptions {
   onLog?: (line: string) => void
 }
 
+interface PendingAttempt {
+  intent: Uint8Array
+  context: Awaited<ReturnType<typeof buildSwapContext>>
+  minOut: bigint
+  riskReport: RiskReport
+}
+
 interface BotState {
-  pendingChallenges: Map<string, {
-    resolve: (verdict: { kind: 'signed'; sig: string; pubkey: string } | { kind: 'rejected' } | { kind: 'expired' }) => void
-    intent: Uint8Array
-    context: Awaited<ReturnType<typeof buildSwapContext>>
-    minOut: bigint
-    riskReport: RiskReport
-  }>
+  pendingChallenges: Map<string, PendingAttempt>
 }
 
 async function buildSwapContext(
@@ -238,34 +240,43 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
         expiresAtTs: context.expiresAtTs,
       })
       const tx = await buildGuardedSwapTx(kit, agent, { kind: 'autonomous', attestation, intent, context })
-      const sig = await (async () => {
+      const outcome = await (async (): Promise<{ settled: string } | { blocked: string }> => {
         try {
-          await kit.sendAndConfirm(tx as never, { commitment: 'confirmed' })
-          return (await import('@solana/kit')).getSignatureFromTransaction(tx)
+          return { settled: await sendTx(kit, tx as never) }
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error)
-          if (/0x1780|HardwareBiometricRequired|0x1783|0x1784|0x1785|0x1786|0x1787|0x1781|0x1782/.test(message)) {
-            return { blocked: true as const, message }
+          // Kit wraps the runtime reason: the instruction error (with the
+          // custom AegisError code) rides in `cause.context`, and the
+          // preflight simulation logs in `context.logs`.
+          const sim = error as { context?: { logs?: string[] } }
+          const cause = (error as { cause?: { context?: { code?: number; logs?: string[] } } }).cause
+          const codeHex = cause?.context?.code != null ? `0x${cause.context.code.toString(16)}` : ''
+          const message = [
+            error instanceof Error ? error.message : String(error),
+            codeHex,
+            (sim.context?.logs ?? cause?.context?.logs ?? []).join('\n'),
+          ]
+            .filter(Boolean)
+            .join('\n')
+          if (/0x1780|HardwareBiometricRequired|0x1783|0x1784|0x1785|0x1786|0x1787|0x1781|0x1782|HardwareBiometric|HolderConcentration|MintableToken|FreezableToken|HoneypotBlocked|OverAutonomousUsdCap|OverHardCap|InsufficientPoolLiquidity/.test(message)) {
+            return { blocked: message }
           }
           throw error
         }
       })()
 
-      if (!('blocked' in sig)) {
-        log(`✅ settled onchain: ${sig}`)
+      if ('settled' in outcome) {
+        log(`✅ settled onchain: ${outcome.settled}`)
         await proxy.record({
           vaultPubkey: context.vaultPda,
           mode: 'autonomous',
-          txSig: sig,
+          txSig: outcome.settled,
           status: 'confirmed',
           balanceDelta: `-${Number(context.amountIn) / 1_000_000} quote -> +${Number(context.minOut) / 1_000_000_000} target (raw ${context.minOut})`,
         })
         return 'settled'
       }
-
-      // 4) Blocked onchain — escalate the EXACT attempt to the phone.
-      log(`🚫 blocked onchain by the vault firewall: ${sig.message.split('\n')[0]}`)
-      await proxy.record({ vaultPubkey: context.vaultPda, mode: 'blocked', status: 'failed', reason: sig.message })
+      log('🚫 blocked onchain by the vault firewall')
+      await proxy.record({ vaultPubkey: context.vaultPda, mode: 'blocked', status: 'failed', reason: outcome.blocked })
       const challenge = await proxy.cosignRequest({
         vaultPubkey: context.vaultPda,
         targetMint: context.targetMint,
@@ -276,6 +287,13 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
         expiresAtTs: Number(context.expiresAtTs),
         raw128BytesHex: Buffer.from(intent).toString('hex'),
         failedTxSig: base58Encode(new Uint8Array(64).fill(1)), // the blocked tx never landed; the vault revert is the proof
+        riskReport: attestation.riskReport,
+      })
+      // Register the pending attempt so COSIGN_SIGNED can rebuild + execute.
+      state.pendingChallenges.set(challenge.id, {
+        intent,
+        context,
+        minOut: context.minOut,
         riskReport: attestation.riskReport,
       })
       log(`escalated to phone: challenge ${challenge.id} — waiting for biometric verdict (2 min)`)

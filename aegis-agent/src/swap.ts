@@ -1,6 +1,7 @@
 import {
   appendTransactionMessageInstruction,
   airdropFactory,
+  getSignatureFromTransaction,
   createKeyPairSignerFromPrivateKeyBytes,
   createSolanaRpc,
   createSolanaRpcSubscriptions,
@@ -75,10 +76,9 @@ export async function sendTx(
   kit: Kit,
   tx: Awaited<ReturnType<typeof signTransactionMessageWithSigners>>,
 ): Promise<string> {
-  const { getBase64EncodedWireTransaction } = await import('@solana/kit')
-  const wire = getBase64EncodedWireTransaction(tx as never)
-  await kit.sendAndConfirm(wire as never, { commitment: 'confirmed' })
-  return (await import('@solana/kit')).getSignatureFromTransaction(tx)
+  // kit's sendAndConfirmTransactionFactory encodes base64 internally.
+  await kit.sendAndConfirm(tx as never, { commitment: 'confirmed' })
+  return getSignatureFromTransaction(tx)
 }
 
 export function createKit(rpcUrl: string): Kit {
