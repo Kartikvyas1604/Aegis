@@ -18,6 +18,7 @@ import nacl from 'tweetnacl'
 import {
   VAULT_PROGRAM_ID,
   AMM_PROGRAM_ID,
+  SYSTEM_PROGRAM_ID,
   base58Decode,
   base58Encode,
   buildCreateAtaInstruction,
@@ -257,7 +258,7 @@ export async function tokenBalance(rpc: Kit['rpc'], ata: string): Promise<bigint
   return Buffer.from(info.value.data[0], 'base64').readBigUInt64LE(64)
 }
 
-/** Devnet airdrop for the fund CLI (test clusters only, real faucet). */
+/** Direct airdrop for the fund CLI (devnet/testnet only). */
 export async function airdropTo(rpcUrl: string, address: string, solAmount: number): Promise<void> {
   const rpc = createSolanaRpc(rpcUrl)
   const rpcSubscriptions = createSolanaRpcSubscriptions(rpcUrl.replace(/^http/, 'ws'))
@@ -267,6 +268,42 @@ export async function airdropTo(rpcUrl: string, address: string, solAmount: numb
     lamports: lamports(BigInt(Math.floor(solAmount * 1_000_000_000))),
     recipientAddress: address as never,
   })
+}
+
+/** Real SOL transfer from a payer keypair (devnet RPC faucet is closed). */
+export async function transferSol(
+  rpcUrl: string,
+  payer: KeyPairSigner,
+  destination: string,
+  solAmount: number,
+): Promise<string> {
+  const rpc = createSolanaRpc(rpcUrl)
+  const rpcSubscriptions = createSolanaRpcSubscriptions(rpcUrl.replace(/^http/, 'ws'))
+  const sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions })
+  // system_program::transfer: u32 LE tag 2 + u64 LE lamports.
+  const amount = BigInt(Math.floor(solAmount * 1_000_000_000))
+  const data = new Uint8Array(12)
+  const view = new DataView(data.buffer)
+  view.setUint32(0, 2, true)
+  view.setBigUint64(4, amount, true)
+  const instruction: Instruction = {
+    programAddress: SYSTEM_PROGRAM_ID as never,
+    accounts: [
+      { address: payer.address as never, role: 3 },
+      { address: destination as never, role: 1 },
+    ],
+    data,
+  }
+  const { value: latestBlockhash } = await rpc.getLatestBlockhash().send()
+  let message = pipe(
+    createTransactionMessage({ version: 0 }),
+    (m) => setTransactionMessageFeePayerSigner(payer, m),
+    (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
+  ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
+  message = appendTransactionMessageInstruction(instruction, message) as typeof message
+  const tx = await signTransactionMessageWithSigners(message as never)
+  await sendAndConfirm(tx as never, { commitment: 'confirmed' })
+  return (await import('@solana/kit')).getSignatureFromTransaction(tx)
 }
 
 /** Derives the vault PDA for an owner without touching the network. */

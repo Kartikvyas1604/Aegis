@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import nacl from 'tweetnacl'
+import { resolve } from 'node:path'
 import 'dotenv/config'
 import { AMM_PROGRAM_ID, PROXY_URL, SOLANA_RPC, TRADE_AMOUNT, loadAgentKeypair, proxy } from './config'
-import { agentSigner, createKit, deriveVaultPda, airdropTo } from './swap'
+import { agentSigner, createKit, transferSol, airdropTo } from './swap'
 import { createBot } from './bot'
 
 /**
@@ -25,8 +25,11 @@ async function cmdStatus(): Promise<void> {
   console.log(`  proxy:     ${PROXY_URL}`)
   console.log(`  rpc:       ${SOLANA_RPC}`)
   console.log(`  agent:     ${agent.address}`)
-  const balance = await kit.rpc.getBalance(agent.address as never).send()
-  console.log(`  agent SOL: ${Number(balance) / 1_000_000_000}`)
+  const balanceInfo = await kit.rpc.getBalance(agent.address as never, { commitment: 'confirmed' }).send()
+  const lamports = typeof balanceInfo === 'object' && balanceInfo !== null && 'value' in balanceInfo
+    ? (balanceInfo as { value: bigint }).value
+    : (balanceInfo as bigint)
+  console.log(`  agent SOL: ${Number(lamports) / 1_000_000_000}`)
   const vault = process.env.VAULT_PUBKEY
   if (vault) {
     const summary = (await proxy.vaultSummary(vault)) as {
@@ -73,11 +76,23 @@ async function cmdBot(): Promise<void> {
 }
 
 async function cmdFund(): Promise<void> {
-  const amount = Number(argValue('--sol') ?? '1')
+  const amount = Number(argValue('--sol') ?? '0.3')
+  const fromPath = argValue('--from')
   const agent = await agentSigner(loadAgentKeypair())
-  console.log(`airdropping ${amount} SOL to ${agent.address} …`)
-  await airdropTo(SOLANA_RPC, agent.address, amount)
-  console.log('done (devnet faucet)')
+  if (fromPath) {
+    // Real transfer from a funded payer (devnet RPC faucet is closed).
+    const { readFileSync } = await import('node:fs')
+    const payerSecret = new Uint8Array(JSON.parse(readFileSync(resolve(fromPath), 'utf8')) as number[])
+    const { createKeyPairSignerFromPrivateKeyBytes } = await import('@solana/kit')
+    const payer = await createKeyPairSignerFromPrivateKeyBytes(payerSecret.subarray(0, 32))
+    console.log(`transferring ${amount} SOL from ${payer.address} to ${agent.address} …`)
+    const sig = await transferSol(SOLANA_RPC, payer, agent.address, amount)
+    console.log(`done — sig ${sig.slice(0, 24)}…`)
+  } else {
+    console.log(`airdropping ${amount} SOL to ${agent.address} … (devnet RPC faucet is closed — pass --from <payer-keypair.json> for a real transfer)`)
+    await airdropTo(SOLANA_RPC, agent.address, amount)
+    console.log('done')
+  }
 }
 
 async function main(): Promise<void> {
@@ -101,5 +116,3 @@ void main().catch((error) => {
 
 void AMM_PROGRAM_ID
 void TRADE_AMOUNT
-void deriveVaultPda
-void nacl
