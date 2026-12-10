@@ -1,5 +1,5 @@
 import nacl from 'tweetnacl'
-import bs58 from './base58'
+import * as bs58 from './base58'
 import { CoingeckoClient, type PoolEntry, type TokenInfo } from './coingecko'
 
 /**
@@ -133,10 +133,11 @@ export class RiskEngine {
 }
 
 export class CoingeckoDataError extends Error {
+  readonly code = 'COINGECKO_DATA_MISSING'
+
   constructor(message: string) {
     super(message)
     this.name = 'CoingeckoDataError'
-    this.code = 'COINGECKO_DATA_MISSING'
   }
 }
 

@@ -144,7 +144,13 @@ export class CoingeckoClient {
     const clamped = Math.min(Math.max(limit, 1), 1000)
     return this.cached(`ohlcv:${pool}:${clamped}`, 10_000, () =>
       this.fetchJson<{ data: OhlcvPayload }>(`/onchain/networks/solana/pools/${pool}/ohlcv/minute?limit=${clamped}`).then(
-        (r) => r.data?.prices ?? [],
+        (r) => {
+          const prices = r.data?.prices ?? []
+          return prices.map((entry) => {
+            const [timestamp, open, high, low, close] = entry
+            return { timestamp, open, high, low, close }
+          })
+        },
       ),
     )
   }

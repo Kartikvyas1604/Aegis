@@ -45,7 +45,7 @@ export interface DeviceTokenRow {
   vault_pubkey: string
   push_token: string
   push_kind: 'fcm' | 'expo'
-  updated_at: string
+  updated_at?: string
 }
 
 let db: Database.Database

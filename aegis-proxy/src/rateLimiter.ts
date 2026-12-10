@@ -26,7 +26,7 @@ export function createRateLimiter(options: { maxPerMinute?: number; maxKeys?: nu
         hits = []
         windows.set(key, hits)
       }
-      while (hits.length > 0 && hits[0] < windowStart) hits.shift()
+      while (hits.length > 0 && (hits[0] ?? 0) < windowStart) hits.shift()
       if (hits.length >= maxPerMinute) return false
       hits.push(now)
       return true

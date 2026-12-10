@@ -1,62 +1,101 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+# ============================================================================
+# AEGIS — repository hygiene
+# Secrets, databases, logs and build artifacts NEVER enter version control.
+# ============================================================================
 
-# dependencies
+# ---- dependencies -----------------------------------------------------------
 node_modules/
+.pnpm-store/
 
-# Expo
+# ---- secrets & environment (highest priority) -------------------------------
+# The CoinGecko API key lives ONLY in aegis-proxy/.env — that file and every
+# other env file (except the committed *.env.example templates) stay local.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.env
+aegis-proxy/.env.oracle
+aegis-proxy/data/
+**/oracle-keypair*
+**/oracle-info.json
+*.keypair.json.bak
+# Agent fee-payer / deployment keys stay out of git (program keypairs in
+# anchor/.keys ARE committed intentionally — they are devnet program ids).
+aegis-agent/.env
+aegis-agent/data/
+
+# ---- logs & transient state (never publish logs) ----------------------------
+*.log
+*.log.*
+logs/
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+pnpm-debug.*
+*.out
+.nohup
+nohup.out
+**/aegis.sqlite*
+**/aegis.sqlite-*
+
+# ---- OS / editor noise ------------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ---- Expo / React Native app ------------------------------------------------
 .expo/
+.expo-shared/
 dist/
 web-build/
 expo-env.d.ts
+.metro-health-check*
+app-example
+# Generated native folders are reproducible via `expo prebuild`
+/ios
+/android
+# (Prebuilt native module sources we author ourselves — android/app/src, ios/…
+# — are force-added where needed; see `git add -f` notes in the README.)
 
-# Native
+# ---- Rust / Anchor workspace ------------------------------------------------
+/anchor/.anchor
+/anchor/.surfpool
+/anchor/target/
+anchor/target/
+test-ledger
+**/test-ledger/
+.anchor
+surfpool/
+*.bak
+**/*.rs.bk
+
+# ---- TypeScript build artifacts --------------------------------------------
+*.tsbuildinfo
+aegis-proxy/dist/
+aegis-agent/dist/
+
+# ---- Keystores / signing material ------------------------------------------
 *.orig.*
 *.jks
 *.p8
 *.p12
 *.key
 *.mobileprovision
-
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macOS
-.DS_Store
 *.pem
+*.cer
+*.keystore
 
-# local env files
-.env*.local
-.env
-
-# typescript
-*.tsbuildinfo
-
-app-example
-
-# generated native folders
-/ios
-/android
-
-# Anchor
-/anchor/.anchor
-/anchor/.surfpool
-/anchor/target/.rustc_info.json
-/anchor/target/CACHEDIR.TAG
-/anchor/target/debug
-/anchor/target/deploy
-/anchor/target/flycheck*
-/anchor/target/package
-/anchor/target/release
-/anchor/target/sbf-solana-solana
-/anchor/target/sbpf-solana-solana
-/anchor/target/test-ledger
-/anchor/target/tmp
-**/*.rs.bk
-test-ledger
-agent/
+# ---- Reports / screenshots staged for review (kept out until curated) -------
 .brand-preview/
+.court/
+.opencode/
+.agents/cache/
+
+# ---- Internal working documents --------------------------------------------
+agent/

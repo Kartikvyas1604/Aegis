@@ -4,6 +4,7 @@ import type { CoingeckoClient } from './coingecko'
 import type { RiskEngine } from './riskEngine'
 import type { CoSignRelay } from './coSignRelay'
 import type { SolanaReader } from './solanaReader'
+import type { CosignChallengePayload } from './coSignRelay'
 import type { RateLimiter } from './rateLimiter'
 import {
   countBlockedEvents,
@@ -18,6 +19,7 @@ import {
   updateCoSignStatus,
   upsertDeviceToken,
   getDeviceToken as readDeviceToken,
+  type CoSignRequestRow,
 } from './db'
 import {
   activityQuery,
@@ -34,7 +36,7 @@ import {
 } from './schemas'
 import { CoingeckoUnavailableError } from './coingecko'
 import { CoingeckoDataError } from './riskEngine'
-import bs58 from './base58'
+import * as bs58 from './base58'
 
 /**
  * Typed route surface (spec §4C) — the exact API the app's proxyClient
@@ -327,7 +329,7 @@ function deepestPoolFor(pools: Array<{ address: string; reserve_in_usd?: number 
   }, null)
 }
 
-function rowToChallenge(row: ReturnType<typeof getCoSignRequest> & object): CoSignChallenge {
+function rowToChallenge(row: CoSignRequestRow): CosignChallengePayload {
   const risk = safeParseRisk(row.risk_json)
   return {
     id: row.id,
@@ -336,7 +338,7 @@ function rowToChallenge(row: ReturnType<typeof getCoSignRequest> & object): CoSi
     quoteMint: row.quote_mint,
     amountInRaw: row.amount_in,
     minOutRaw: row.min_out,
-    estimatedUsd: Number(risk.priceUsd ?? 0) * (Number(row.amount_in) / 1_000_000),
+    estimatedUsd: risk.priceUsd != null ? risk.priceUsd * (Number(row.amount_in) / 1_000_000) : 0,
     nonce: row.nonce,
     expiresAtTs: row.expires_at,
     raw128BytesHex: row.raw_128_hex,
@@ -346,8 +348,6 @@ function rowToChallenge(row: ReturnType<typeof getCoSignRequest> & object): CoSi
     createdAt: row.created_at,
   }
 }
-
-type CoSignChallenge = ReturnType<typeof rowToChallenge>
 
 function safeParseRisk(json: string): { priceUsd?: number; symbol?: string; [key: string]: unknown } {
   try {

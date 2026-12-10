@@ -11,9 +11,9 @@ import { WebSocketServer, type WebSocket } from 'ws'
 export type RelayEvent =
   | { type: 'COSIGN_REQUIRED'; challenge: CosignChallengePayload }
   | { type: 'COSIGN_SIGNED'; id: string; secp256r1SigHex: string; hardwarePubkeyHex: string }
-  | { type: 'COSIGN_EXECUTED'; id: string; txSig: string }
-  | { type: 'COSIGN_REJECTED'; id: string }
-  | { type: 'COSIGN_EXPIRED'; id: string }
+  | { type: 'COSIGN_EXECUTED'; id: string; vault: string; txSig: string }
+  | { type: 'COSIGN_REJECTED'; id: string; vault: string }
+  | { type: 'COSIGN_EXPIRED'; id: string; vault: string }
   | { type: 'PRICE_UPDATE'; mint: string; priceUsd: number }
   | { type: 'AGENT_RUN'; vault: string; tokenKind: 'safe' | 'risky'; runId: string }
   | { type: 'AGENT_STATE'; agentOnline: boolean }
@@ -38,13 +38,15 @@ export interface CosignChallengePayload {
 }
 
 interface RelayClient {
-  socket: WebSocket
+  socket: import('ws').WebSocket
   vault: string | null
   role: 'app' | 'agent'
 }
 
 export class CoSignRelay {
   private readonly clients = new Set<RelayClient>()
+  /** Challenge id → vault, so lifecycle events can be routed to subscribers. */
+  private readonly challengeVaults = new Map<string, string>()
   wss: WebSocketServer
 
   constructor(wss: WebSocketServer, private readonly push: PushSender) {
@@ -85,10 +87,22 @@ export class CoSignRelay {
   broadcastApp(event: RelayEvent): void {
     for (const client of this.clients) {
       if (client.role !== 'app') continue
-      if (!client.vault || client.vault === '*' || client.vault === null || 'challenge' in event) {
-        if (client.vault && 'challenge' in event && event.challenge.vaultPubkey !== client.vault) continue
+      if (event.type === 'PRICE_UPDATE' || event.type === 'AGENT_STATE') {
+        // Global events reach every subscribed client.
         this.safeSend(client.socket, event)
-      } else if (event.type === 'PRICE_UPDATE' || event.type === 'AGENT_STATE') {
+        continue
+      }
+      if ('challenge' in event) {
+        if (!client.vault || client.vault === '*' || client.vault === null) {
+          this.safeSend(client.socket, event)
+          continue
+        }
+        if (client.vault === event.challenge.vaultPubkey) this.safeSend(client.socket, event)
+        continue
+      }
+      // Vault-scoped lifecycle events (EXECUTED/REJECTED/EXPIRED) + agent runs.
+      const eventVault = 'vault' in event ? (event as { vault: string }).vault : null
+      if (eventVault && (!client.vault || client.vault === '*' || client.vault === null || client.vault === eventVault)) {
         this.safeSend(client.socket, event)
       }
     }
@@ -100,7 +114,7 @@ export class CoSignRelay {
     }
   }
 
-  private safeSend(socket: WebSocket, event: RelayEvent): void {
+  private safeSend(socket: import('ws').WebSocket, event: RelayEvent): void {
     try {
       socket.send(JSON.stringify(event))
     } catch {
@@ -110,6 +124,7 @@ export class CoSignRelay {
 
   /** Called by the agent: a bot trade was blocked onchain; escalate to phone. */
   async escalate(challenge: CosignChallengePayload): Promise<void> {
+    this.challengeVaults.set(challenge.id, challenge.vaultPubkey)
     this.broadcastApp({ type: 'COSIGN_REQUIRED', challenge })
     await this.push.pushCosignRequired(challenge)
   }
@@ -120,17 +135,20 @@ export class CoSignRelay {
   }
 
   rejected(id: string): void {
-    this.broadcastAgents({ type: 'COSIGN_REJECTED', id })
-    this.broadcastApp({ type: 'COSIGN_REJECTED', id })
+    const vault = this.challengeVaults.get(id) ?? ''
+    this.broadcastAgents({ type: 'COSIGN_REJECTED', id, vault })
+    this.broadcastApp({ type: 'COSIGN_REJECTED', id, vault })
   }
 
   executed(id: string, txSig: string): void {
-    this.broadcastApp({ type: 'COSIGN_EXECUTED', id, txSig })
+    const vault = this.challengeVaults.get(id) ?? ''
+    this.broadcastApp({ type: 'COSIGN_EXECUTED', id, vault, txSig })
   }
 
   expired(id: string): void {
-    this.broadcastApp({ type: 'COSIGN_EXPIRED', id })
-    this.broadcastAgents({ type: 'COSIGN_EXPIRED', id })
+    const vault = this.challengeVaults.get(id) ?? ''
+    this.broadcastApp({ type: 'COSIGN_EXPIRED', id, vault })
+    this.broadcastAgents({ type: 'COSIGN_EXPIRED', id, vault })
   }
 
   priceUpdate(mint: string, priceUsd: number): void {
@@ -211,7 +229,7 @@ export class MultiPushSender implements PushSender {
         await fcm.send({
           token: fcmToken,
           notification: { title, body },
-          android: { priority: 'high', notification: { channel_id: 'aegis_cosign' } },
+          android: { priority: 'high', notification: { channelId: 'aegis_cosign' } },
           data: { type: 'COSIGN_REQUIRED', challengeId: challenge.id },
         })
       } catch {
