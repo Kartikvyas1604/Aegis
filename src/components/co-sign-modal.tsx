@@ -10,6 +10,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated'
+import { base58Decode } from '../utils/bytes'
 import { RiskBadge } from './risk-badge'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
@@ -21,6 +22,20 @@ import { cn } from '../utils/cn'
 import { cssColorToRgba } from '../utils/css-color'
 import { formatCountdown, truncateAddress } from '../utils/format'
 import { useMintDecimals } from '../features/vault/use-mint-decimals'
+
+/**
+ * The agent marks a preflight-blocked attempt with an all-0x01 placeholder
+ * signature (the tx never landed, so it has no real signature). Detecting it
+ * keeps the modal honest: no dead Explorer links.
+ */
+export function isPreflightPlaceholderSig(sig: string): boolean {
+  try {
+    const bytes = base58Decode(sig)
+    return bytes.length === 64 && bytes.every((b) => b === 1)
+  } catch {
+    return false
+  }
+}
 
 export interface CoSignModalProps {
   challenge: CoSignChallenge
@@ -146,17 +161,28 @@ export function CoSignModal({
                   className="text-xs"
                 />
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Open the failed transaction in Solana Explorer"
-                onPress={() => void openURL(`${explorerBase}/tx/${challenge.failedTxSig}`)}
-                className="mt-2 min-h-11 flex-row items-center gap-1 active:opacity-70"
-              >
-                <ShieldX size={13} color={dangerColor} aria-hidden />
-                <Text className="shrink font-mono text-xs text-danger" numberOfLines={1}>
-                  Failed tx {truncateAddress(challenge.failedTxSig, 6)}
-                </Text>
-              </Pressable>
+              {isPreflightPlaceholderSig(challenge.failedTxSig) ? (
+                // The block happened in preflight — the tx never landed, so
+                // there is no Explorer link to render. Say exactly that.
+                <View className="mt-2 min-h-11 flex-row items-center gap-1">
+                  <ShieldX size={13} color={dangerColor} aria-hidden />
+                  <Text className="shrink font-mono text-xs text-danger" numberOfLines={1}>
+                    Blocked in preflight · no tx on chain (0 lamports spent)
+                  </Text>
+                </View>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open the failed transaction in Solana Explorer"
+                  onPress={() => void openURL(`${explorerBase}/tx/${challenge.failedTxSig}`)}
+                  className="mt-2 min-h-11 flex-row items-center gap-1 active:opacity-70"
+                >
+                  <ShieldX size={13} color={dangerColor} aria-hidden />
+                  <Text className="shrink font-mono text-xs text-danger" numberOfLines={1}>
+                    Failed tx {truncateAddress(challenge.failedTxSig, 6)}
+                  </Text>
+                </Pressable>
+              )}
             </View>
 
             {/* (b) Why Solana blocked it — live CoinGecko red flags */}

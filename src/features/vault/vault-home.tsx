@@ -140,9 +140,14 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
             />
           ) : null}
 
-          {/* Hourly hard cap meter (data lands with GATE 2 policy decode) */}
-          {programConfigured ? (
-            <HardCapMeter value={null} max={null} symbol={quoteMint ? 'USDC' : 'SOL'} className="mb-3" />
+          {/* Hourly hard cap meter — REAL onchain values from the vault state */}
+          {programConfigured && vault?.exists ? (
+            <HardCapMeter
+              value={Number(vault.spentInWindowQuote) / 10 ** vault.quoteDecimals}
+              max={Number(vault.hardCapQuotePerHour) / 10 ** vault.quoteDecimals}
+              symbol={quoteMint ? 'USDC' : 'SOL'}
+              className="mb-3"
+            />
           ) : null}
 
           {/* Wallet balance */}

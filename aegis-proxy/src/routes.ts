@@ -268,6 +268,14 @@ export function createRoutes(app: Hono, deps: RouteDeps): void {
     return c.json({ status: updated?.status ?? 'REJECTED' })
   })
 
+  app.get('/api/cosign/:id', async (c) => {
+    const id = c.req.param('id')
+    if (!/^[0-9a-fA-F-]{36}$/.test(id)) return notFound(c, 'COSIGN_NOT_FOUND', 'No such co-sign challenge.')
+    const row = getCoSignRequest(id)
+    if (!row) return notFound(c, 'COSIGN_NOT_FOUND', 'No such co-sign challenge.')
+    return c.json(rowToChallenge(row))
+  })
+
   app.get('/api/cosign/pending', async (c) => {
     const vault = c.req.query('vault')
     const parsed = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/).safeParse(vault)

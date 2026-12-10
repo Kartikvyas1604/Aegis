@@ -243,13 +243,14 @@ export class CoingeckoStream {
   private backoffMs = 1_000
   private closedByUser = false
   private readonly url: string
+  private readonly apiKey: string | undefined
 
   constructor(
     private readonly onPrice: (mint: string, priceUsd: number) => void,
     config: { wsUrl?: string; apiKey?: string } = {},
   ) {
     this.url = config.wsUrl ?? PRO_WS_DEFAULT
-    void config.apiKey
+    this.apiKey = config.apiKey
   }
 
   start(): void {
@@ -276,7 +277,13 @@ export class CoingeckoStream {
     } catch {
       return
     }
-    const ws = new WebSocketImpl(this.url)
+    // Auth: the onchain stream accepts the API key as a query param —
+    // no key = idle stream (surfaced honestly at boot).
+    let url = this.url
+    if (this.apiKey && !url.includes('api_key=')) {
+      url += (url.includes('?') ? '&' : '?') + `api_key=${encodeURIComponent(this.apiKey)}`
+    }
+    const ws = new WebSocketImpl(url)
     this.socket = ws
     ws.on('message', (raw) => {
       try {

@@ -14,3 +14,35 @@ export function hexToBytes(hex: string): Uint8Array {
 export function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
+
+/** Minimal base58 decode (Bitcoin alphabet) — enough for signatures/keys. */
+const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+const BASE58_MAP: Record<string, number> = {}
+for (let i = 0; i < BASE58_ALPHABET.length; i++) {
+  const char = BASE58_ALPHABET[i]
+  if (char !== undefined) BASE58_MAP[char] = i
+}
+
+export function base58Decode(value: string): Uint8Array {
+  const bytes: number[] = [0]
+  for (const char of value) {
+    const digit = BASE58_MAP[char]
+    if (digit === undefined) throw new Error(`Invalid base58 character: ${char}`)
+    let carry = digit
+    for (let i = 0; i < bytes.length; i++) {
+      const current = bytes[i] ?? 0
+      const total = current * 58 + carry
+      bytes[i] = total & 0xff
+      carry = Math.floor(total / 256)
+    }
+    while (carry > 0) {
+      bytes.push(carry & 0xff)
+      carry = Math.floor(carry / 256)
+    }
+  }
+  for (const char of value) {
+    if (char === '1') bytes.push(0)
+    else break
+  }
+  return new Uint8Array(bytes.reverse())
+}

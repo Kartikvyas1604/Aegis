@@ -172,6 +172,21 @@ export const proxy = {
   async attest(vault: string, mint: string): Promise<Attestation> {
     return proxyFetch('/api/attest', { method: 'POST', body: JSON.stringify({ vault, mint }) })
   },
+  async cosignGet(id: string): Promise<{
+    id: string
+    vaultPubkey: string
+    targetMint: string
+    quoteMint: string
+    amountInRaw: string
+    minOutRaw: string
+    nonce: string
+    expiresAtTs: number
+    raw128BytesHex: string
+    riskReport: RiskReport
+    status: string
+  }> {
+    return proxyFetch(`/api/cosign/${encodeURIComponent(id)}`)
+  },
   async cosignRequest(input: {
     vaultPubkey: string
     targetMint: string

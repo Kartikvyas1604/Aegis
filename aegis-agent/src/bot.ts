@@ -22,6 +22,7 @@ import {
   tokenBalance,
 } from './swap'
 import { base58Decode, base58Encode, findAtaAddress } from './precompiles'
+import { loadAgentKeypair } from './config'
 
 /**
  * The AEGIS autonomous trading daemon (spec GATE 5):
@@ -37,6 +38,12 @@ import { base58Decode, base58Encode, findAtaAddress } from './precompiles'
  *
  * Every step is a real onchain transaction or real HTTP/WS call — no mocks.
  */
+
+/** The agent fee-payer address (deterministic from AGENT_SECRET_KEY). */
+function loadAgentKeypairAddress(): string {
+  return agentAddressMemo ?? (agentAddressMemo = base58Encode(nacl.sign.keyPair.fromSecretKey(loadAgentKeypair().secretKey).publicKey))
+}
+let agentAddressMemo: string | null = null
 
 export interface BotOptions {
   /** Vault PDA to operate on. */
@@ -377,12 +384,32 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
 
   /** Rebuilds the swap with the owner's hardware signature and executes it. */
   async function executeCoSigned(challengeId: string, sigHex: string, pubkeyHex: string): Promise<void> {
-    const pending = state.pendingChallenges.get(challengeId)
+    let pending = state.pendingChallenges.get(challengeId)
     if (!pending) {
-      // A cold-started agent can re-derive everything from the proxy payload
-      // embedded in the challenge — fetch pending challenges and rebuild.
-      log(`no in-memory context for ${challengeId.slice(0, 8)}… — attempting fresh rebuild`)
-      return
+      // Cold-start recovery: the full attempt lives in the proxy DB — fetch
+      // the challenge (any status), rebuild the intent from the persisted
+      // raw128 bytes and the context from live onchain state.
+      log(`cold start: rebuilding challenge ${challengeId.slice(0, 8)}… from the relay DB`)
+      const challenge = await proxy.cosignGet(challengeId)
+      const kit = createKit(SOLANA_RPC)
+      const fresh = await buildSwapContext(
+        kit,
+        loadAgentKeypairAddress(),
+        challenge.vaultPubkey,
+        'risky',
+        BigInt(challenge.amountInRaw),
+      )
+      // The nonce snapshot inside the persisted intent must match the live
+      // vault nonce (the blocked attempt did NOT advance it).
+      const intent = new Uint8Array(Buffer.from(challenge.raw128BytesHex, 'hex'))
+      const view = new DataView(intent.buffer)
+      const intentNonce = view.getBigUint64(112, true)
+      if (intentNonce !== fresh.nonce) {
+        log(`challenge ${challengeId.slice(0, 8)}… is stale (intent nonce ${intentNonce} != vault nonce ${fresh.nonce}) — skipping`)
+        return
+      }
+      pending = { intent, context: fresh, minOut: BigInt(challenge.minOutRaw), riskReport: challenge.riskReport as RiskReport }
+      state.pendingChallenges.set(challengeId, pending)
     }
     const kit = createKit(SOLANA_RPC)
     const agent = await agentSigner(keypair)

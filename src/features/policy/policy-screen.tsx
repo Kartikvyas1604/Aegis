@@ -1,6 +1,6 @@
 import Slider from '@react-native-community/slider'
 import { Save, Share2, ShieldCheck } from 'lucide-react-native'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Switch, ScrollView, Text, TextInput, View } from 'react-native'
 import { useMutation } from '@tanstack/react-query'
 import { useCSSVariable } from 'uniwind'
@@ -9,13 +9,13 @@ import { isValidMint, useTokenRisk } from './use-token-risk'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { ErrorState } from '../../components/ui/states'
-import { VaultClientPendingError } from '../vault/use-vault-program'
+import { useVaultProgram } from '../vault/use-vault-program'
+import { useVaultQuery } from '../vault/use-vault-query'
 import { haptics } from '../../theme/tokens'
 import { cssColorToRgba } from '../../utils/css-color'
 
-// Saved-policy baselines (onchain values once GATE 2 decode lands — the
-// draft-vs-saved diff drives the sticky CTA).
-const SAVED_BASELINE = {
+/** Fallback baseline when the vault is not initialized yet (recommended shield). */
+const DEFAULT_BASELINE = {
   maxAutonomousUsd: 25,
   minPoolLiquidityUsd: 10_000,
   maxTop10HolderPct: 35,
@@ -23,11 +23,17 @@ const SAVED_BASELINE = {
   blockFreezable: true,
 } as const
 
+/** u6 fixed-point (USD * 1e6) and percent→bps conversions. */
+const usdToE6 = (usd: number): bigint => BigInt(Math.round(usd * 1_000_000))
+const e6ToUsd = (e6: bigint): number => Number(e6) / 1_000_000
+const pctToBps = (pct: number): number => Math.round(pct * 100)
+const bpsToPct = (bps: number): number => bps / 100
+
 /**
  * Risk policy controls (spec §5B2): three policy sliders + mint/freeze block
  * toggles, sticky "Save Policy Onchain" CTA that only activates when dirty,
- * and the CoinGecko risk scanner. The draft stays local until the onchain
- * save succeeds — the CTA is honest about GATE 2.
+ * and the CoinGecko risk scanner. Baselines are the REAL onchain policy once
+ * the vault exists; the draft stays local until the onchain save confirms.
  */
 export function PolicyScreen() {
   const trackColor = cssColorToRgba(String(useCSSVariable('--color-muted') ?? ''))
@@ -41,28 +47,65 @@ export function PolicyScreen() {
   const [inputError, setInputError] = useState<string | null>(null)
   const risk = useTokenRisk(scannedMint)
 
-  // Policy draft. Defaults are the recommended shield baseline; they only
-  // become policy after the onchain save confirms.
-  const [maxAutonomousUsd, setMaxAutonomousUsd] = useState<number>(SAVED_BASELINE.maxAutonomousUsd)
-  const [minPoolLiquidityUsd, setMinPoolLiquidityUsd] = useState<number>(SAVED_BASELINE.minPoolLiquidityUsd)
-  const [maxTop10HolderPct, setMaxTop10HolderPct] = useState<number>(SAVED_BASELINE.maxTop10HolderPct)
-  const [blockMintable, setBlockMintable] = useState<boolean>(SAVED_BASELINE.blockMintable)
-  const [blockFreezable, setBlockFreezable] = useState<boolean>(SAVED_BASELINE.blockFreezable)
+  // Real onchain vault state → saved-policy baseline.
+  const vaultQuery = useVaultQuery()
+  const vault = vaultQuery.data
+  const savedBaseline = vault?.exists
+    ? {
+        maxAutonomousUsd: e6ToUsd(vault.maxAutonomousUsdPerHourE6),
+        minPoolLiquidityUsd: e6ToUsd(vault.minPoolLiquidityUsdE6),
+        maxTop10HolderPct: bpsToPct(vault.maxTop10HolderBps),
+        blockMintable: vault.blockMintable,
+        blockFreezable: vault.blockFreezable,
+      }
+    : DEFAULT_BASELINE
+
+  // Policy draft synced from the onchain baseline (and re-synced after saves).
+  const [maxAutonomousUsd, setMaxAutonomousUsd] = useState<number | null>(null)
+  const [minPoolLiquidityUsd, setMinPoolLiquidityUsd] = useState<number | null>(null)
+  const [maxTop10HolderPct, setMaxTop10HolderPct] = useState<number | null>(null)
+  const [blockMintable, setBlockMintable] = useState<boolean | null>(null)
+  const [blockFreezable, setBlockFreezable] = useState<boolean | null>(null)
+
+  // Sync draft = onchain baseline whenever the snapshot (re)loads.
+  useEffect(() => {
+    if (!vault?.exists) return
+    setMaxAutonomousUsd(e6ToUsd(vault.maxAutonomousUsdPerHourE6))
+    setMinPoolLiquidityUsd(e6ToUsd(vault.minPoolLiquidityUsdE6))
+    setMaxTop10HolderPct(bpsToPct(vault.maxTop10HolderBps))
+    setBlockMintable(vault.blockMintable)
+    setBlockFreezable(vault.blockFreezable)
+  }, [vault?.exists, vault?.maxAutonomousUsdPerHourE6, vault?.minPoolLiquidityUsdE6, vault?.maxTop10HolderBps, vault?.blockMintable, vault?.blockFreezable])
+
+  const draft = {
+    maxAutonomousUsd: maxAutonomousUsd ?? savedBaseline.maxAutonomousUsd,
+    minPoolLiquidityUsd: minPoolLiquidityUsd ?? savedBaseline.minPoolLiquidityUsd,
+    maxTop10HolderPct: maxTop10HolderPct ?? savedBaseline.maxTop10HolderPct,
+    blockMintable: blockMintable ?? savedBaseline.blockMintable,
+    blockFreezable: blockFreezable ?? savedBaseline.blockFreezable,
+  }
 
   const dirty =
-    maxAutonomousUsd !== SAVED_BASELINE.maxAutonomousUsd ||
-    minPoolLiquidityUsd !== SAVED_BASELINE.minPoolLiquidityUsd ||
-    maxTop10HolderPct !== SAVED_BASELINE.maxTop10HolderPct ||
-    blockMintable !== SAVED_BASELINE.blockMintable ||
-    blockFreezable !== SAVED_BASELINE.blockFreezable
+    draft.maxAutonomousUsd !== savedBaseline.maxAutonomousUsd ||
+    draft.minPoolLiquidityUsd !== savedBaseline.minPoolLiquidityUsd ||
+    draft.maxTop10HolderPct !== savedBaseline.maxTop10HolderPct ||
+    draft.blockMintable !== savedBaseline.blockMintable ||
+    draft.blockFreezable !== savedBaseline.blockFreezable
 
-  // Real save path lands with GATE 2 IDL codegen; until then this surfaces
-  // the honest pending error through the mutation state (nothing is faked).
-  const savePolicyMutation = useMutation({
-    mutationFn: async (): Promise<never> => {
-      throw new VaultClientPendingError()
-    },
-  })
+  // Real onchain save via set_policy (owner-signed, MWA). The vault must
+  // exist first — the screen surfaces that honestly when it doesn't.
+  const { setPolicyMutation } = useVaultProgram()
+  const savePolicyMutation = {
+    ...setPolicyMutation,
+    mutate: () =>
+      void setPolicyMutation.mutateAsync({
+        maxAutonomousUsdPerHourE6: usdToE6(draft.maxAutonomousUsd),
+        minPoolLiquidityUsdE6: usdToE6(draft.minPoolLiquidityUsd),
+        maxTop10HolderBps: pctToBps(draft.maxTop10HolderPct),
+        blockMintable: draft.blockMintable,
+        blockFreezable: draft.blockFreezable,
+      }),
+  }
 
   function scan() {
     const value = input.trim()
@@ -137,46 +180,46 @@ export function PolicyScreen() {
 
             <PolicySliderRow
               label="Max autonomous per hour"
-              value={maxAutonomousUsd}
+              value={draft.maxAutonomousUsd}
               format={(v) => `$${v}`}
               min={0}
               max={500}
               step={5}
-              onChange={setMaxAutonomousUsd}
+              onChange={(v: number) => setMaxAutonomousUsd(v)}
             />
             <PolicySliderRow
               label="Min pool liquidity"
-              value={minPoolLiquidityUsd}
+              value={draft.minPoolLiquidityUsd}
               format={(v) => `$${v >= 1000 ? `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}K` : v}`}
               min={0}
               max={100_000}
               step={1_000}
-              onChange={setMinPoolLiquidityUsd}
+              onChange={(v: number) => setMinPoolLiquidityUsd(v)}
             />
             <PolicySliderRow
               label="Max top-10 holders"
-              value={maxTop10HolderPct}
+              value={draft.maxTop10HolderPct}
               format={(v) => `${v}%`}
               min={5}
               max={100}
               step={5}
-              onChange={setMaxTop10HolderPct}
+              onChange={(v: number) => setMaxTop10HolderPct(v)}
             />
 
             <View className="mt-2 gap-2">
               <PolicyToggleRow
                 label="Block mintable tokens"
                 description="Mint authority still active — supply can be printed"
-                value={blockMintable}
-                onChange={setBlockMintable}
+                value={draft.blockMintable}
+                onChange={(v: boolean) => setBlockMintable(v)}
                 trackColor={{ false: trackColor, true: successColor }}
                 thumbColor={cardColor}
               />
               <PolicyToggleRow
                 label="Block freezable tokens"
                 description="Freeze authority still active — funds can be frozen"
-                value={blockFreezable}
-                onChange={setBlockFreezable}
+                value={draft.blockFreezable}
+                onChange={(v: boolean) => setBlockFreezable(v)}
                 trackColor={{ false: trackColor, true: successColor }}
                 thumbColor={cardColor}
               />
