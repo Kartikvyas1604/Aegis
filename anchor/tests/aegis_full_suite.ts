@@ -44,6 +44,19 @@ import { createFundedSigner } from './create-funded-signer'
 import { base58ToBytes, buildCreateAtaInstruction, buildEd25519SigVerifyInstruction, buildSecp256r1SigVerifyInstruction } from './precompiles'
 import { generateP256Keypair } from './p256'
 
+/** Canonical pubkey ordering (raw bytes) — base58 string order diverges. */
+export function pubkeyLess(a: string, b: string): boolean {
+  const ba = base58ToBytes(a)
+  const bb = base58ToBytes(b)
+  for (let i = 0; i < 32; i++) {
+    const x = ba[i] ?? 0
+    const y = bb[i] ?? 0
+    if (x !== y) return x < y
+  }
+  return false
+}
+
+
 /**
  * AEGIS adversarial test suite (spec GATE 2) — runs against a REAL localnet
  * validator with REAL SPL tokens, REAL precompile verification, and REAL
@@ -138,8 +151,8 @@ describe('aegis adversarial suite', () => {
 
     // Pool (canonical mint ordering; direction resolved at runtime).
     const [mintA, mintB] =
-      safeMint.address < riskyMint.address ? [safeMint.address, riskyMint.address] : [riskyMint.address, safeMint.address]
-    safeToRiskyDirection = safeMint.address < riskyMint.address ? 0 : 1
+      pubkeyLess(safeMint.address, riskyMint.address) ? [safeMint.address, riskyMint.address] : [riskyMint.address, safeMint.address]
+    safeToRiskyDirection = pubkeyLess(safeMint.address, riskyMint.address) ? 0 : 1
     const [pool] = await findPoolPda({ mintA, mintB })
     poolPda = pool
     const [reserveA] = await findReserveAPda({ pool, mintA })
@@ -213,7 +226,7 @@ describe('aegis adversarial suite', () => {
     const minOut = await quoteAmmMinOut(SWAP_AMOUNT)
     const tx = await buildGuardedSwapTx({
       agent,
-      attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: expires }),
+      attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: (await nowPlus(25n)) }),
       amountIn: SWAP_AMOUNT,
       minOut,
       nonce,
@@ -244,7 +257,7 @@ describe('aegis adversarial suite', () => {
     const expires = await nowPlus(60n)
     const tx = await buildGuardedSwapTx({
       agent,
-      attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: expires }),
+      attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: (await nowPlus(25n)) }),
       amountIn: SWAP_AMOUNT,
       minOut: 1_000_000_000n, // impossible min out -> finalize reverts
       nonce,
@@ -264,7 +277,7 @@ describe('aegis adversarial suite', () => {
     const expires = await nowPlus(60n)
     const tx = await buildGuardedSwapTx({
       agent,
-      attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: expires }),
+      attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: (await nowPlus(25n)) }),
       amountIn: SWAP_AMOUNT,
       minOut: await quoteAmmMinOut(SWAP_AMOUNT),
       nonce,
@@ -281,11 +294,11 @@ describe('aegis adversarial suite', () => {
     const nonce = 1n
     const expires = await nowPlus(60n)
     const cases: Array<[Uint8Array, RegExp]> = [
-      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0b100, expiresAtTs: expires }), /0x1787|HoneypotBlocked/],
-      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0b001, expiresAtTs: expires }), /0x1785|MintableTokenBlocked/],
-      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 9_500, flags: 0, expiresAtTs: expires }), /0x1784|HolderConcentrationTooHigh/],
-      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 500_000n, top10Bps: 4_000, flags: 0, expiresAtTs: expires }), /0x1783|InsufficientPoolLiquidity/],
-      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 120_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: expires }), /0x1781|OverAutonomousUsdCap/],
+      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0b100, expiresAtTs: (await nowPlus(25n)) }), /0x1787|HoneypotBlocked/],
+      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0b001, expiresAtTs: (await nowPlus(25n)) }), /0x1785|MintableTokenBlocked/],
+      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 9_500, flags: 0, expiresAtTs: (await nowPlus(25n)) }), /0x1784|HolderConcentrationTooHigh/],
+      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 500_000n, top10Bps: 4_000, flags: 0, expiresAtTs: (await nowPlus(25n)) }), /0x1783|InsufficientPoolLiquidity/],
+      [buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 120_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: (await nowPlus(25n)) }), /0x1781|OverAutonomousUsdCap/],
     ]
     for (const [attestation, pattern] of cases) {
       const tx = await buildGuardedSwapTx({
@@ -303,7 +316,7 @@ describe('aegis adversarial suite', () => {
     // successful swap; a 5-unit trade overflows the immutable 5/hour cap.
     const tx = await buildGuardedSwapTx({
       agent,
-      attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: expires }),
+      attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: (await nowPlus(25n)) }),
       amountIn: HARD_CAP, // 5 of the 5/hour cap; 1 already spent -> blocked
       minOut: 1n,
       nonce,
@@ -320,7 +333,7 @@ describe('aegis adversarial suite', () => {
     const expires = await nowPlus(60n)
     const rogue = await generateKeyPair()
     const rogueSigner = await createSignerFromKeyPair(rogue)
-    const attestation = buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: expires })
+    const attestation = buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: (await nowPlus(25n)) })
     const tx = await buildGuardedSwapTx({
       agent,
       attestation,
@@ -342,6 +355,24 @@ describe('aegis adversarial suite', () => {
     const tx = await buildGuardedSwapTx({
       agent,
       attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: stale }),
+      amountIn: SWAP_AMOUNT,
+      minOut: await quoteAmmMinOut(SWAP_AMOUNT),
+      nonce,
+      expires: await nowPlus(60n),
+      vaultDestAta: vaultDestRiskyAta,
+    })
+    await expectRevert(sendTx(tx), /0x1777|AttestationExpired/)
+  })
+
+  it('rejects FAR-FUTURE attestations (oracle cannot mint long-lived attestation)', async () => {
+    const nonce = 1n
+    const now = await clockUnixTimestamp()
+    // An oracle trying to issue a 10-year attestation: expiry = now + 3600s
+    // (> the 30s window). The program must reject it.
+    const farFuture = BigInt(now) + 3_600n
+    const tx = await buildGuardedSwapTx({
+      agent,
+      attestation: buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: farFuture }),
       amountIn: SWAP_AMOUNT,
       minOut: await quoteAmmMinOut(SWAP_AMOUNT),
       nonce,
@@ -460,8 +491,15 @@ async function send(instructions: Instruction[]): Promise<string> {
 }
 
 async function sendTx(tx: Parameters<typeof sendAndConfirm>[0]): Promise<string> {
-  await sendAndConfirm(tx, { commitment: 'confirmed' })
-  return getSignatureFromTransaction(tx)
+  try {
+    await sendAndConfirm(tx, { commitment: 'confirmed' })
+    return getSignatureFromTransaction(tx)
+  } catch (error) {
+    // Surface the real on-chain logs for honest diagnostics.
+    const logs = ((error as { context?: { logs?: string[] } }).context?.logs) ?? []
+    console.error('sendTx FAILED:', logs.join('\n'))
+    throw error
+  }
 }
 
 /**

@@ -36,7 +36,7 @@ import {
   type Instruction,
 } from '@solana/kit'
 import { airdropFactory } from '@solana/kit'
-import { AMM_PROGRAM_ID, base58Decode, base58Encode, buildCreateAtaInstruction, buildEd25519SigVerifyInstruction, buildSecp256r1SigVerifyInstruction, findAtaAddress } from '../src/precompiles'
+import { AMM_PROGRAM_ID, base58Decode, base58Encode, base58ToBytes, buildCreateAtaInstruction, buildEd25519SigVerifyInstruction, buildSecp256r1SigVerifyInstruction, findAtaAddress } from '../src/precompiles'
 import {
   fetchAegisVault,
   fetchAmmPool,
@@ -48,6 +48,19 @@ import {
   getSwapInstruction,
 } from '../../anchor/src'
 import { loadPersistedHardwareKey } from './setup-hardware'
+
+/** Canonical pubkey ordering (raw bytes) — base58 string order diverges. */
+export function pubkeyLess(a: string, b: string): boolean {
+  const ba = base58ToBytes(a)
+  const bb = base58ToBytes(b)
+  for (let i = 0; i < 32; i++) {
+    const x = ba[i] ?? 0
+    const y = bb[i] ?? 0
+    if (x !== y) return x < y
+  }
+  return false
+}
+
 
 const SOLANA_RPC = process.env.SOLANA_RPC ?? 'https://api.devnet.solana.com'
 const PROXY_URL = process.env.PROXY_URL ?? 'http://localhost:8080'
@@ -99,7 +112,7 @@ async function main(): Promise<void> {
   const amountIn = 1_000_000n
   const nonce = vault.data.nonce
 
-  const [mintA, mintB] = quoteMint < targetMint ? [quoteMint, targetMint] : [targetMint, quoteMint]
+  const [mintA, mintB] = pubkeyLess(quoteMint, targetMint) ? [quoteMint, targetMint] : [targetMint, quoteMint]
   const [poolPda] = await findPoolPda({ mintA: mintA as never, mintB: mintB as never }, { programAddress: AMM_PROGRAM_ID as never })
   const pool = await fetchAmmPool(rpc, poolPda as never)
   const [reserveA] = await findReserveAPda({ pool: poolPda as never, mintA: mintA as never }, { programAddress: AMM_PROGRAM_ID as never })

@@ -21,8 +21,21 @@ import {
   sendTx,
   tokenBalance,
 } from './swap'
-import { base58Decode, base58Encode, findAtaAddress } from './precompiles'
+import { base58Decode, base58Encode, base58ToBytes, findAtaAddress } from './precompiles'
 import { loadAgentKeypair } from './config'
+
+/** Canonical pubkey ordering (raw bytes) — base58 string order diverges. */
+export function pubkeyLess(a: string, b: string): boolean {
+  const ba = base58ToBytes(a)
+  const bb = base58ToBytes(b)
+  for (let i = 0; i < 32; i++) {
+    const x = ba[i] ?? 0
+    const y = bb[i] ?? 0
+    if (x !== y) return x < y
+  }
+  return false
+}
+
 
 /**
  * The AEGIS autonomous trading daemon (spec GATE 5):
@@ -116,7 +129,7 @@ async function buildSwapContext(
   if (targetMint === quoteMint) throw new Error('Target mint equals the quote mint — nothing to swap')
 
   // Find the pool for (quoteMint, targetMint).
-  const [mintA, mintB] = quoteMint < targetMint ? [quoteMint, targetMint] : [targetMint, quoteMint]
+  const [mintA, mintB] = pubkeyLess(quoteMint, targetMint) ? [quoteMint, targetMint] : [targetMint, quoteMint]
   const { poolPda, pool, reserveA, reserveB } = await readAmmPool(rpc, mintA, mintB)
   const direction: 0 | 1 = quoteMint === mintA ? 0 : 1
   const reserveIn = direction === 0 ? pool.data.reserveA : pool.data.reserveB

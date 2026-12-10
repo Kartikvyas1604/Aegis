@@ -118,7 +118,7 @@ export async function runHardwareGuardedSwap(
 
   // Resolve the pool for (quote, target).
   const ammProgramId = getAmmProgramId()
-  const [mintA, mintB] = quoteMint < targetMint ? [quoteMint, targetMint] : [targetMint, quoteMint]
+  const [mintA, mintB] = pubkeyLess(quoteMint, targetMint) ? [quoteMint, targetMint] : [targetMint, quoteMint]
   const [poolPda] = await findPoolPda({ mintA: mintA as never, mintB: mintB as never }, { programAddress: ammProgramId as never })
   const pool = await fetchAmmPool(rpc, poolPda as never)
   const [reserveA] = await findReserveAPda({ pool: poolPda as never, mintA: mintA as never }, { programAddress: ammProgramId as never })
@@ -238,6 +238,18 @@ export async function runHardwareGuardedSwap(
 // ---------------------------------------------------------------------------
 // base58/base64 helpers (kit codecs via plain implementations — small + typed)
 // ---------------------------------------------------------------------------
+
+/** Canonical pubkey ordering (raw bytes) — base58 string order diverges. */
+export function pubkeyLess(a: string, b: string): boolean {
+  const ba = base58ToBytes(a)
+  const bb = base58ToBytes(b)
+  for (let i = 0; i < 32; i++) {
+    const x = ba[i] ?? 0
+    const y = bb[i] ?? 0
+    if (x !== y) return x < y
+  }
+  return false
+}
 
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 const BASE58_MAP: Record<string, number> = {}

@@ -220,10 +220,15 @@ pub mod aegis_vault {
                 )?;
                 let att = parse_risk_attestation(&attestation)?;
 
-                // Fail-closed attestation binding (spec rule 6).
+                // Fail-closed attestation binding (spec rule 6): the expiry
+                // must be in the FUTURE and no more than 30s away — an
+                // oracle cannot issue a long-lived attestation. (The
+                // subtraction must be expiry - now: now.saturating_sub
+                // saturates to 0 for future expiries, which silently
+                // accepted far-future attestations.)
                 require!(
                     att.expires_at_ts > now
-                        && now.saturating_sub(att.expires_at_ts) <= ATTESTATION_MAX_AGE_SECS,
+                        && att.expires_at_ts.saturating_sub(now) <= ATTESTATION_MAX_AGE_SECS,
                     AegisError::AttestationExpired
                 );
                 require_keys_eq!(att.vault, vault.key(), AegisError::AttestationVaultMismatch);

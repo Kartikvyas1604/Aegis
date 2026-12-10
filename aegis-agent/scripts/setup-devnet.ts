@@ -33,7 +33,7 @@ import {
   type Instruction,
   type KeyPairSigner,
 } from '@solana/kit'
-import { AMM_PROGRAM_ID, VAULT_PROGRAM_ID, base58Decode, base58Encode, buildCreateAtaInstruction, findAtaAddress } from '../src/precompiles'
+import { AMM_PROGRAM_ID, VAULT_PROGRAM_ID, base58Decode, base58Encode, base58ToBytes, buildCreateAtaInstruction, findAtaAddress } from '../src/precompiles'
 import {
   fetchAegisVault,
   findPoolPda,
@@ -47,6 +47,19 @@ import {
   getInitPoolInstruction,
   getSetHardwarePubkeyInstruction,
 } from '../../anchor/src'
+
+/** Canonical pubkey ordering (raw bytes) — base58 string order diverges. */
+export function pubkeyLess(a: string, b: string): boolean {
+  const ba = base58ToBytes(a)
+  const bb = base58ToBytes(b)
+  for (let i = 0; i < 32; i++) {
+    const x = ba[i] ?? 0
+    const y = bb[i] ?? 0
+    if (x !== y) return x < y
+  }
+  return false
+}
+
 
 const SOLANA_RPC = process.env.SOLANA_RPC ?? 'https://api.devnet.solana.com'
 const FAUCET_CAP = 1_000_000_000_000n
@@ -218,8 +231,8 @@ async function main(): Promise<void> {
   }
 
   // 2) Pool (reuse when present).
-  const [mintA, mintB] = safeMintAddress < riskyMintAddress ? [safeMintAddress, riskyMintAddress] : [riskyMintAddress, safeMintAddress]
-  const direction: 0 | 1 = safeMintAddress < riskyMintAddress ? 0 : 1
+  const [mintA, mintB] = pubkeyLess(safeMintAddress, riskyMintAddress) ? [safeMintAddress, riskyMintAddress] : [riskyMintAddress, safeMintAddress]
+  const direction: 0 | 1 = pubkeyLess(safeMintAddress, riskyMintAddress) ? 0 : 1
   const [poolPda] = await findPoolPda({ mintA: mintA as never, mintB: mintB as never }, { programAddress: AMM_PROGRAM_ID as never })
   if (await accountExists(poolPda as string)) {
     log('pool already exists', poolPda as string)

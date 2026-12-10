@@ -117,6 +117,11 @@ export async function findAtaAddress(owner: string, mint: string): Promise<[stri
 }
 
 /** Minimal base58 codec (Bitcoin alphabet) for key/attestation handling. */
+/** Alias used by pubkey-ordering helpers (decoded bytes, big-endian). */
+export function base58ToBytes(value: string): Uint8Array {
+  return base58Decode(value)
+}
+
 export function base58Decode(value: string): Uint8Array {
   const bytes: number[] = [0]
   for (const char of value) {
