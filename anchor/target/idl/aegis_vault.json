@@ -1,0 +1,1107 @@
+{
+  "address": "3SbwCGSpQCBDMMcDi7iQNb3ET3uh7eZhb4pv62w76X5t",
+  "metadata": {
+    "name": "aegis_vault",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "AEGIS hardware-enclave transaction firewall — flash-guard atomic swap vault"
+  },
+  "instructions": [
+    {
+      "name": "begin_guarded_swap",
+      "docs": [
+        "Flash-guard step 2 — opens the guarded swap inside a single atomic",
+        "transaction.",
+        "",
+        "ix[0] must be the verifying precompile (Ed25519 attestation for",
+        "autonomous mode, Secp256r1 hardware co-sign for hardware mode) and",
+        "`finalize_guarded_swap` MUST exist later in this exact transaction —",
+        "verified via the anti-theft introspection (spec §2).",
+        "",
+        "Autonomous mode enforces every policy + the immutable hourly hard cap",
+        "from the oracle's live CoinGecko attestation; ANY violation reverts",
+        "with `HardwareBiometricRequired` (fail-closed, spec rule 6). Hardware",
+        "mode requires the owner's biometric signature over the exact 128-byte",
+        "canonical intent."
+      ],
+      "discriminator": [
+        231,
+        71,
+        254,
+        21,
+        53,
+        143,
+        117,
+        170
+      ],
+      "accounts": [
+        {
+          "name": "executor",
+          "docs": [
+            "Whoever drives the swap — pays the tx fee, no special privileges."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault.owner",
+                "account": "AegisVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_quote_ata",
+          "docs": [
+            "Vault-owned quote ATA — funds leave it exactly once, into the escrow."
+          ],
+          "writable": true
+        },
+        {
+          "name": "executor_quote_ata",
+          "docs": [
+            "Executor escrow: an EMPTY dedicated quote token account owned by the",
+            "executor (not the wallet's main balance account — it must be fresh so",
+            "finalize can prove nothing vault-owned remains)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "vault_dest_ata",
+          "docs": [
+            "Payout target: vault-owned ATA for the target mint (created ahead of",
+            "the swap by whoever runs it). The mint itself is re-checked in the",
+            "instruction body against the `target_mint` argument."
+          ],
+          "writable": true
+        },
+        {
+          "name": "target_mint",
+          "docs": [
+            "The swap's target token mint."
+          ]
+        },
+        {
+          "name": "instructions_sysvar",
+          "docs": [
+            "Read-only introspection of every instruction in this transaction."
+          ],
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount_in",
+          "type": "u64"
+        },
+        {
+          "name": "min_out",
+          "type": "u64"
+        },
+        {
+          "name": "nonce",
+          "type": "u64"
+        },
+        {
+          "name": "expires_at_ts",
+          "type": "i64"
+        },
+        {
+          "name": "mode",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "deposit_quote",
+      "docs": [
+        "Owner deposits quote tokens into the vault-owned ATA."
+      ],
+      "discriminator": [
+        117,
+        189,
+        114,
+        160,
+        243,
+        50,
+        163,
+        104
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_quote_ata",
+          "docs": [
+            "Vault-owned quote ATA (PDA of the vault)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "owner_quote_ata",
+          "docs": [
+            "The owner's own quote ATA (source of deposit / destination of withdraw)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "finalize_guarded_swap",
+      "docs": [
+        "Flash-guard step 4 — settles the swap leg and reverts the ENTIRE",
+        "transaction unless the vault-owned destination ATA received at least",
+        "`min_out` tokens AND the executor escrow is completely empty (every",
+        "skim attempt dies here, spec §2)."
+      ],
+      "discriminator": [
+        47,
+        53,
+        0,
+        232,
+        86,
+        17,
+        127,
+        163
+      ],
+      "accounts": [
+        {
+          "name": "executor",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "vault.owner",
+                "account": "AegisVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_dest_ata",
+          "docs": [
+            "Must be the vault-owned ATA for the mint recorded at begin."
+          ],
+          "writable": true
+        },
+        {
+          "name": "executor_quote_ata",
+          "docs": [
+            "The escrow from begin — must be empty by finalize."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "initialize_vault",
+      "docs": [
+        "Deploys and funds the firewall: creates the vault PDA + its quote ATA",
+        "and records the immutable hourly hard cap (owner-set, spec rule 5)."
+      ],
+      "discriminator": [
+        48,
+        191,
+        163,
+        44,
+        71,
+        129,
+        63,
+        164
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "quote_mint"
+        },
+        {
+          "name": "vault_quote_ata",
+          "docs": [
+            "Vault-owned quote ATA — all guarded funds live here."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "vault"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "quote_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "hardware_pubkey",
+          "type": {
+            "array": [
+              "u8",
+              33
+            ]
+          }
+        },
+        {
+          "name": "attestation_oracle",
+          "type": "pubkey"
+        },
+        {
+          "name": "hard_cap_quote_per_hour",
+          "type": "u64"
+        },
+        {
+          "name": "max_autonomous_usd_per_hour_e6",
+          "type": "u64"
+        },
+        {
+          "name": "min_pool_liquidity_usd_e6",
+          "type": "u64"
+        },
+        {
+          "name": "max_top10_holder_bps",
+          "type": "u16"
+        },
+        {
+          "name": "block_mintable",
+          "type": "bool"
+        },
+        {
+          "name": "block_freezable",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "set_attestation_oracle",
+      "docs": [
+        "Owner-only oracle rotation (e.g. proxy rekey). Note: rotating the",
+        "oracle cannot bypass policy caps — attestations are still checked",
+        "against every policy value onchain."
+      ],
+      "discriminator": [
+        8,
+        97,
+        73,
+        135,
+        10,
+        155,
+        149,
+        65
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "oracle",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "set_hardware_pubkey",
+      "docs": [
+        "Owner-only hardware key rotation (e.g. new phone)."
+      ],
+      "discriminator": [
+        236,
+        213,
+        131,
+        201,
+        218,
+        2,
+        13,
+        144
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "hardware_pubkey",
+          "type": {
+            "array": [
+              "u8",
+              33
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "set_policy",
+      "docs": [
+        "Owner-only policy update. The hourly hard cap is deliberately NOT",
+        "updatable — it is set once at initialization (spec rule 5)."
+      ],
+      "discriminator": [
+        40,
+        133,
+        12,
+        157,
+        235,
+        202,
+        2,
+        132
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "max_autonomous_usd_per_hour_e6",
+          "type": "u64"
+        },
+        {
+          "name": "min_pool_liquidity_usd_e6",
+          "type": "u64"
+        },
+        {
+          "name": "max_top10_holder_bps",
+          "type": "u16"
+        },
+        {
+          "name": "block_mintable",
+          "type": "bool"
+        },
+        {
+          "name": "block_freezable",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "withdraw_quote",
+      "docs": [
+        "Owner-only withdrawal — the ONLY path out of the vault (no admin rug,",
+        "spec rule 5). Blocked while a guarded swap is pending."
+      ],
+      "discriminator": [
+        209,
+        209,
+        177,
+        248,
+        7,
+        105,
+        157,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "vault"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_quote_ata",
+          "docs": [
+            "Vault-owned quote ATA (PDA of the vault)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "owner_quote_ata",
+          "docs": [
+            "The owner's own quote ATA (source of deposit / destination of withdraw)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "AegisVault",
+      "discriminator": [
+        48,
+        225,
+        242,
+        217,
+        211,
+        213,
+        154,
+        158
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 12000,
+      "name": "AlreadyInitialized",
+      "msg": "Vault is already initialized for this owner"
+    },
+    {
+      "code": 12001,
+      "name": "NotInitialized",
+      "msg": "Vault account has not been initialized"
+    },
+    {
+      "code": 12002,
+      "name": "UnauthorizedOwner",
+      "msg": "Only the vault owner may perform this action"
+    },
+    {
+      "code": 12003,
+      "name": "InvalidHardwareKeyLength",
+      "msg": "Hardware public key must be exactly 33 bytes (compressed P-256 point)"
+    },
+    {
+      "code": 12004,
+      "name": "HardwareKeyMismatch",
+      "msg": "Secp256r1SigVerify precompile signature does not match the vault hardware key"
+    },
+    {
+      "code": 12005,
+      "name": "IntentMismatch",
+      "msg": "Secp256r1SigVerify message bytes do not match the canonical co-sign intent"
+    },
+    {
+      "code": 12006,
+      "name": "OracleKeyMismatch",
+      "msg": "Ed25519 precompile signature is not from the registered attestation oracle"
+    },
+    {
+      "code": 12007,
+      "name": "AttestationExpired",
+      "msg": "RiskAttestation has expired (older than the 30s fail-closed window)"
+    },
+    {
+      "code": 12008,
+      "name": "InvalidAttestationLength",
+      "msg": "RiskAttestation must be exactly 94 bytes"
+    },
+    {
+      "code": 12009,
+      "name": "AttestationVaultMismatch",
+      "msg": "RiskAttestation vault field does not match this vault PDA"
+    },
+    {
+      "code": 12010,
+      "name": "AttestationMintMismatch",
+      "msg": "RiskAttestation token mint does not match the swap target"
+    },
+    {
+      "code": 12016,
+      "name": "HardwareBiometricRequired",
+      "msg": "Autonomous trade blocked onchain — live hardware biometric co-sign required"
+    },
+    {
+      "code": 12017,
+      "name": "OverAutonomousUsdCap",
+      "msg": "Autonomous trade exceeds the policy max-autonomous-USD-per-hour cap"
+    },
+    {
+      "code": 12018,
+      "name": "OverHardCap",
+      "msg": "Autonomous trade exceeds the immutable hard_cap_quote_per_hour"
+    },
+    {
+      "code": 12019,
+      "name": "InsufficientPoolLiquidity",
+      "msg": "Token pool liquidity is below the policy minimum"
+    },
+    {
+      "code": 12020,
+      "name": "HolderConcentrationTooHigh",
+      "msg": "Top-10 holder concentration exceeds the policy maximum"
+    },
+    {
+      "code": 12021,
+      "name": "MintableTokenBlocked",
+      "msg": "Token mint authority is active and policy blocks mintable tokens"
+    },
+    {
+      "code": 12022,
+      "name": "FreezableTokenBlocked",
+      "msg": "Token freeze authority is active and policy blocks freezable tokens"
+    },
+    {
+      "code": 12023,
+      "name": "HoneypotBlocked",
+      "msg": "CoinGecko honeypot flag set — token is not sellable"
+    },
+    {
+      "code": 12024,
+      "name": "InvalidNonce",
+      "msg": "Nonce replay detected — replaying the same swap nonce is forbidden"
+    },
+    {
+      "code": 12025,
+      "name": "MissingFinalizeIx",
+      "msg": "finalize_guarded_swap must be present later in this exact transaction"
+    },
+    {
+      "code": 12032,
+      "name": "MissingPrecompileIx",
+      "msg": "No precompile verification instruction found immediately before this instruction"
+    },
+    {
+      "code": 12033,
+      "name": "InvalidPrecompileProgram",
+      "msg": "The preceding instruction is not a Secp256r1/Ed25519 signature-verify precompile"
+    },
+    {
+      "code": 12034,
+      "name": "InvalidPrecompileData",
+      "msg": "Precompile instruction data is malformed (offsets, indices or bounds)"
+    },
+    {
+      "code": 12035,
+      "name": "UnderMinimumOut",
+      "msg": "Swap produced fewer destination tokens than the guaranteed minimum out"
+    },
+    {
+      "code": 12036,
+      "name": "SwapStillPending",
+      "msg": "A guarded swap is already pending on this vault"
+    },
+    {
+      "code": 12037,
+      "name": "NoPendingSwap",
+      "msg": "No guarded swap is pending on this vault"
+    },
+    {
+      "code": 12038,
+      "name": "DestAtaMismatch",
+      "msg": "The destination token account is not a vault-owned ATA for the target mint"
+    },
+    {
+      "code": 12039,
+      "name": "EscrowNotEmpty",
+      "msg": "Executor escrow token account is not empty — vault funds could be skimmed"
+    },
+    {
+      "code": 12040,
+      "name": "ExecutorQuoteRemainder",
+      "msg": "Executor escrow still holds quote tokens after the swap — remainder not swept"
+    },
+    {
+      "code": 12041,
+      "name": "WithdrawExceedsBalance",
+      "msg": "Withdrawal exceeds the vault quote balance"
+    },
+    {
+      "code": 12144,
+      "name": "InvalidMode",
+      "msg": "Unknown swap mode (0 = autonomous attestation, 1 = hardware biometric)"
+    },
+    {
+      "code": 12145,
+      "name": "InsufficientVaultBalance",
+      "msg": "Requested quote amount exceeds the vault balance"
+    },
+    {
+      "code": 12146,
+      "name": "WithdrawDuringPendingSwap",
+      "msg": "Withdrawals are blocked while a guarded swap is pending"
+    }
+  ],
+  "types": [
+    {
+      "name": "AegisVault",
+      "docs": [
+        "* The vault PDA — the entire non-custodial firewall state for one wallet.\n *\n * Seeds: `[\"vault\", owner]`. The owner is the MWA (mobile wallet adapter)\n * account. Funds live in vault-owned ATAs; only `withdraw_quote` returns them\n * to the owner, so there is no admin rug path (spec rule 5)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "docs": [
+              "MWA owner — the only account allowed to withdraw or change policy."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "quote_mint",
+            "docs": [
+              "Quote SPL mint the vault holds (e.g. devnet aUSDC from the AMM faucet)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "quote_decimals",
+            "docs": [
+              "Decimals of the quote mint (cached for USD math)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "hardware_pubkey",
+            "docs": [
+              "33-byte compressed P-256 public key from the Android hardware enclave."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                33
+              ]
+            }
+          },
+          {
+            "name": "attestation_oracle",
+            "docs": [
+              "Ed25519 oracle that signs RiskAttestations (the aegis-proxy oracle)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "hard_cap_quote_per_hour",
+            "docs": [
+              "Immutable max quote raw units the bot may deploy per rolling hour.",
+              "NOT bypassable by the oracle — exceeding it requires a live Secp256r1",
+              "hardware signature (spec rule 5)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_autonomous_usd_per_hour_e6",
+            "docs": [
+              "Policy: max USD per hour the agent may deploy autonomously (u6 fixed)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "min_pool_liquidity_usd_e6",
+            "docs": [
+              "Policy: minimum pool liquidity USD (u6 fixed) for autonomous swaps."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "max_top10_holder_bps",
+            "docs": [
+              "Policy: max top-10 holder concentration in basis points."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "block_mintable",
+            "docs": [
+              "Policy: block tokens with an active mint authority."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "block_freezable",
+            "docs": [
+              "Policy: block tokens with an active freeze authority."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "window_start_ts",
+            "docs": [
+              "Start of the current rolling hard-cap window (unix seconds)."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "spent_in_window_quote",
+            "docs": [
+              "Quote raw units already spent inside the current rolling window."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "pending_swap_active",
+            "docs": [
+              "True between `begin_guarded_swap` and `finalize_guarded_swap` — only",
+              "ever true for the duration of one transaction (atomically reverted",
+              "otherwise), because finalize must exist in the same transaction."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "pending_mode",
+            "docs": [
+              "Which signer authorized the pending swap (0 autonomous / 1 hardware)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "pending_nonce",
+            "docs": [
+              "Nonce of the pending swap (equals `nonce` while pending)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "pending_dest_mint",
+            "docs": [
+              "Target SPL mint of the pending swap."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "pending_min_out",
+            "docs": [
+              "Guaranteed minimum destination tokens (raw) for the pending swap."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "pending_dest_pre_balance",
+            "docs": [
+              "Destination ATA balance snapshotted before the swap legs ran."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "pending_executor_quote_ata",
+            "docs": [
+              "Executor escrow quote ATA snapshot from begin (finalized account check)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "pending_amount_in",
+            "docs": [
+              "Amount of quote raw units committed to the pending swap."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "pending_expires_at_ts",
+            "docs": [
+              "Expiry of the pending swap authorization (unix seconds)."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "nonce",
+            "docs": [
+              "Monotonic nonce — `begin_guarded_swap` requires nonce == self.nonce and",
+              "finalize increments it, so replaying an old authorization reverts."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "initialized_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ]
+}

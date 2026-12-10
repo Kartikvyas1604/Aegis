@@ -7,7 +7,8 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-hello_world = "BneHHhN7nSXgjZytQWLsi1TRY7xMz83FxpkKgoCb1n2d"
+aegis_vault = "3SbwCGSpQCBDMMcDi7iQNb3ET3uh7eZhb4pv62w76X5t"
+aegis_devnet_amm = "DxG8xAxpAFBG8F8sGsZ7rpE6Epinv9McKGdLHVPafFBe"
 
 [provider]
 cluster = "localnet"
@@ -16,6 +17,7 @@ wallet = "~/.config/solana/id.json"
 [scripts]
 # The default 5s timeout is enough for Surfpool, but not for the slower validator
 # that `anchor test --validator legacy` starts, which warms up on first invoke.
-test = "npx vitest run --testTimeout=60000"
+test = "npx vitest run --testTimeout=120000"
 
-[hooks]
+[registry]
+url = "https://api.apr.dev"

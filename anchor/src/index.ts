@@ -1,7 +1,5 @@
-// Here we export some useful types and functions for interacting with the Anchor program.
-import HelloWorldIDL from '../target/idl/hello_world.json'
-
-// Re-export the generated IDL and type
-export { HelloWorldIDL }
-
-export * from './client/js'
+// AEGIS program clients — generated from the Anchor IDLs via Codama.
+// Re-exported for the app (`@project/anchor`) and the anchor test suite.
+export { AegisVaultIdl, AegisDevnetAmmIdl } from './idl'
+export * from './client/js/vault'
+export * from './client/js/amm'
