@@ -1,0 +1,7 @@
+{
+  "name": "secp256r1",
+  "platforms": ["android"],
+  "android": {
+    "modules": ["expo.modules.secp256r1.Secp256r1Module"]
+  }
+}
