@@ -10,20 +10,20 @@ pub const SECP256R1_ID: Pubkey = pubkey!("Secp256r1SigVerify11111111111111111111
 pub const ED25519_ID: Pubkey = pubkey!("Ed25519SigVerify111111111111111111111111111");
 
 /// Both signature-verify precompiles (Secp256r1SigVerify and Ed25519SigVerify)
-/// share this exact wire format, written by the Agave ed25519/secp256r1
-/// precompiles and constructed byte-for-byte by our client builders:
+/// share this exact wire format, written by the Agave precompiles and
+/// constructed byte-for-byte by our client builders:
 ///
 /// ```text
-/// [0..2]   num_signatures        u16 LE   (== 1 — we enforce exactly one)
-/// [2..4]   padding               u16 LE   (must be 0)
-/// [4..6]   signature_offset      u16 LE   (offset into THIS instruction data)
-/// [6..8]   signature_ix_index    u16 LE   (u16::MAX = this instruction)
-/// [8..10]  public_key_offset     u16 LE
-/// [10..12] public_key_ix_index   u16 LE   (u16::MAX = this instruction)
-/// [12..14] message_offset        u16 LE
-/// [14..16] message_length        u16 LE
-/// [16..18] message_ix_index      u16 LE   (u16::MAX = this instruction)
-/// then: signature bytes, public key bytes, message bytes at the offsets.
+/// [0]      num_signatures        u8       (== 1 — we enforce exactly one)
+/// [1]      padding               u8       (must be 0)
+/// [2..4]   signature_offset      u16 LE   (offset into THIS instruction data)
+/// [4..6]   signature_ix_index    u16 LE   (u16::MAX = this instruction)
+/// [6..8]   public_key_offset     u16 LE
+/// [8..10]  public_key_ix_index   u16 LE   (u16::MAX = this instruction)
+/// [10..12] message_offset        u16 LE
+/// [12..14] message_length        u16 LE
+/// [14..16] message_ix_index      u16 LE   (u16::MAX = this instruction)
+/// then: public key bytes, signature bytes, message bytes at those offsets.
 /// ```
 ///
 /// Every field is verified against the onchain expectation: the signature,
@@ -31,9 +31,10 @@ pub const ED25519_ID: Pubkey = pubkey!("Ed25519SigVerify111111111111111111111111
 /// (`*_ix_index == u16::MAX` or the precompile's own index), so a swap cannot
 /// launder a signature from another instruction in the transaction.
 
-const HEADER_LEN: usize = 18;
+const HEADER_LEN: usize = 16;
 
 struct PrecompileFields {
+    sig_off: usize,
     sig_ix: u16,
     pk_off: usize,
     pk_ix: u16,
@@ -51,19 +52,19 @@ fn parse_precompile_header(
     expected_pk_len: usize,
 ) -> Result<PrecompileFields> {
     require!(data.len() >= HEADER_LEN, crate::errors::AegisError::InvalidPrecompileData);
-    // num_signatures == 1 (LE u16) — multi-signature bundles are rejected so
+    // num_signatures == 1 (u8) — multi-signature bundles are rejected so
     // a verifier cannot be confused by a decoy signature entry.
-    require!(data[0] == 1 && data[1] == 0, crate::errors::AegisError::InvalidPrecompileData);
+    require!(data[0] == 1, crate::errors::AegisError::InvalidPrecompileData);
     // padding must be zero per the Agave precompile wire spec.
-    require!(data[2] == 0 && data[3] == 0, crate::errors::AegisError::InvalidPrecompileData);
+    require!(data[1] == 0, crate::errors::AegisError::InvalidPrecompileData);
 
-    let sig_off = u16::from_le_bytes([data[4], data[5]]) as usize;
-    let sig_ix = u16::from_le_bytes([data[6], data[7]]);
-    let pk_off = u16::from_le_bytes([data[8], data[9]]) as usize;
-    let pk_ix = u16::from_le_bytes([data[10], data[11]]);
-    let msg_off = u16::from_le_bytes([data[12], data[13]]) as usize;
-    let msg_len = u16::from_le_bytes([data[14], data[15]]) as usize;
-    let msg_ix = u16::from_le_bytes([data[16], data[17]]);
+    let sig_off = u16::from_le_bytes([data[2], data[3]]) as usize;
+    let sig_ix = u16::from_le_bytes([data[4], data[5]]);
+    let pk_off = u16::from_le_bytes([data[6], data[7]]) as usize;
+    let pk_ix = u16::from_le_bytes([data[8], data[9]]);
+    let msg_off = u16::from_le_bytes([data[10], data[11]]) as usize;
+    let msg_len = u16::from_le_bytes([data[12], data[13]]) as usize;
+    let msg_ix = u16::from_le_bytes([data[14], data[15]]);
 
     // Self-contained data: the signature/public key/message must live in the
     // precompile instruction itself (u16::MAX == "this instruction", or the
@@ -91,7 +92,7 @@ fn parse_precompile_header(
     );
     require!(msg_len > 0, crate::errors::AegisError::InvalidPrecompileData);
 
-    Ok(PrecompileFields { sig_ix, pk_off, pk_ix, pk_len: expected_pk_len, msg_off, msg_len, msg_ix })
+    Ok(PrecompileFields { sig_off, sig_ix, pk_off, pk_ix, pk_len: expected_pk_len, msg_off, msg_len, msg_ix })
 }
 
 /// Verifies ix[current - 1] is a Secp256r1SigVerify precompile whose 33-byte

@@ -41,7 +41,7 @@ import {
   getWithdrawQuoteInstruction,
 } from '../src'
 import { createFundedSigner } from './create-funded-signer'
-import { buildCreateAtaInstruction, buildEd25519SigVerifyInstruction, buildSecp256r1SigVerifyInstruction } from './precompiles'
+import { base58ToBytes, buildCreateAtaInstruction, buildEd25519SigVerifyInstruction, buildSecp256r1SigVerifyInstruction } from './precompiles'
 import { generateP256Keypair } from './p256'
 
 /**
@@ -77,26 +77,33 @@ const SWAP_AMOUNT = 1_000_000n // 1 quote unit per guarded swap
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
 const AMM_PROGRAM = 'DxG8xAxpAFBG8F8sGsZ7rpE6Epinv9McKGdLHVPafFBe'
 
-describe('aegis adversarial suite', () => {
-  let payer: KeyPairSigner
-  let owner: KeyPairSigner
-  let agent: KeyPairSigner
-  let oracleKeypair: Awaited<ReturnType<typeof generateKeyPair>>
-  let oracleAddress: string
-  let oraclePublicKeyBytes: Uint8Array
-  let hardware: ReturnType<typeof generateP256Keypair>
-  let safeMint: KeyPairSigner
-  let riskyMint: KeyPairSigner
-  let vaultPda: string
-  let vaultQuoteAta: string
-  let vaultDestRiskyAta: string
-  let ownerQuoteAta: string
-  let agentQuoteEscrowAta: string
-  let poolPda: string
-  let reserveSafeAta: string
-  let reserveRiskyAta: string
-  let safeToRiskyDirection: 0 | 1
+/** Module-scoped fee payer (assigned in beforeAll; guards throw otherwise). */
+let payer: KeyPairSigner
 
+function requirePayer(): KeyPairSigner {
+  if (!payer) throw new Error('payer not initialized — beforeAll did not run')
+  return payer
+}
+
+let owner: KeyPairSigner
+let agent: KeyPairSigner
+let oracleKeypair: Awaited<ReturnType<typeof generateKeyPair>>
+let oracleAddress: string
+let oraclePublicKeyBytes: Uint8Array
+let hardware: ReturnType<typeof generateP256Keypair>
+let safeMint: KeyPairSigner
+let riskyMint: KeyPairSigner
+let vaultPda: string
+let vaultQuoteAta: string
+let vaultDestRiskyAta: string
+let ownerQuoteAta: string
+let agentQuoteEscrowAta: string
+let poolPda: string
+let reserveSafeAta: string
+let reserveRiskyAta: string
+let safeToRiskyDirection: 0 | 1
+
+describe('aegis adversarial suite', () => {
   beforeAll(async () => {
     payer = await createFundedSigner({ rpc, rpcSubscriptions, amount: lamports(50_000_000_000n) })
     owner = await createFundedSigner({ rpc, rpcSubscriptions, amount: lamports(50_000_000_000n) })
@@ -104,9 +111,9 @@ describe('aegis adversarial suite', () => {
 
     // Real Ed25519 oracle key (same shape as the proxy's ORACLE_SECRET_KEY).
     oracleKeypair = await generateKeyPair()
-    const oracleSigner = createSignerFromKeyPair(oracleKeypair)
+    const oracleSigner = await createSignerFromKeyPair(oracleKeypair)
     oracleAddress = oracleSigner.address
-    oraclePublicKeyBytes = getAddressDecoder().decode(oracleAddress)
+    oraclePublicKeyBytes = base58ToBytes(oracleAddress)
 
     // Real P-256 hardware key (Node OpenSSL == AndroidKeyStore curve).
     hardware = generateP256Keypair()
@@ -125,8 +132,8 @@ describe('aegis adversarial suite', () => {
     ownerQuoteAta = (await findAtaAddress(owner.address, safeMint.address))[0]
     const ownerRiskyAta = (await findAtaAddress(owner.address, riskyMint.address))[0]
     await send([
-      getFaucetAirdropInstruction({ payer, faucetAuthority: safeFaucetPda, mint: safeMint.address, recipientAta: ownerQuoteAta, recipient: owner.address, amount: AIRDROP_AMOUNT }),
-      getFaucetAirdropInstruction({ payer, faucetAuthority: riskyFaucetPda, mint: riskyMint.address, recipientAta: ownerRiskyAta, recipient: owner.address, amount: AIRDROP_AMOUNT }),
+      getFaucetAirdropInstruction({ payer, faucetAuthority: safeFaucetPda, mint: { address: safeMint.address, role: 1 }, recipientAta: ownerQuoteAta, recipient: owner.address, amount: AIRDROP_AMOUNT }),
+      getFaucetAirdropInstruction({ payer, faucetAuthority: riskyFaucetPda, mint: { address: riskyMint.address, role: 1 }, recipientAta: ownerRiskyAta, recipient: owner.address, amount: AIRDROP_AMOUNT }),
     ])
 
     // Pool (canonical mint ordering; direction resolved at runtime).
@@ -142,8 +149,8 @@ describe('aegis adversarial suite', () => {
     const payerSafeAta = (await findAtaAddress(payer.address, safeMint.address))[0]
     const payerRiskyAta = (await findAtaAddress(payer.address, riskyMint.address))[0]
     await send([
-      getFaucetAirdropInstruction({ payer, faucetAuthority: safeFaucetPda, mint: safeMint.address, recipientAta: payerSafeAta, recipient: payer.address, amount: POOL_QUOTE * 10n }),
-      getFaucetAirdropInstruction({ payer, faucetAuthority: riskyFaucetPda, mint: riskyMint.address, recipientAta: payerRiskyAta, recipient: payer.address, amount: POOL_RISKY * 10n }),
+      getFaucetAirdropInstruction({ payer, faucetAuthority: safeFaucetPda, mint: { address: safeMint.address, role: 1 }, recipientAta: payerSafeAta, recipient: payer.address, amount: POOL_QUOTE * 10n }),
+      getFaucetAirdropInstruction({ payer, faucetAuthority: riskyFaucetPda, mint: { address: riskyMint.address, role: 1 }, recipientAta: payerRiskyAta, recipient: payer.address, amount: POOL_RISKY * 10n }),
     ])
     await send([
       getInitPoolInstruction({
@@ -182,7 +189,7 @@ describe('aegis adversarial suite', () => {
       }),
       getDepositQuoteInstruction({ owner, vault, vaultQuoteAta, ownerQuoteAta, amount: DEPOSIT }),
       // Create the vault-owned destination ATA for the risky mint (1 unit).
-      getFaucetAirdropInstruction({ payer, faucetAuthority: riskyFaucetPda, mint: riskyMint.address, recipientAta: vaultDestRiskyAta, recipient: vaultPda, amount: 1n }),
+      getFaucetAirdropInstruction({ payer, faucetAuthority: riskyFaucetPda, mint: { address: riskyMint.address, role: 1 }, recipientAta: vaultDestRiskyAta, recipient: vaultPda, amount: 1n }),
     ])
 
     // The agent's escrow: its ATA for the quote mint, created EMPTY.
@@ -245,7 +252,7 @@ describe('aegis adversarial suite', () => {
       vaultDestAta: vaultDestRiskyAta,
       omitSwap: true, // executor "forgets" the swap leg — a skim attempt
     })
-    await expect(sendTx(tx)).rejects.toThrow(/0x1798|ExecutorQuoteRemainder|0x1793|UnderMinimumOut/)
+    await expectRevert(sendTx(tx), /0x1798|ExecutorQuoteRemainder|0x1793|UnderMinimumOut/)
     const vaultQuote = await fetchTokenAccount(vaultQuoteAta)
     expect(vaultQuote.amount).toBe(DEPOSIT - SWAP_AMOUNT) // untouched by the failed tx
     const escrowAfter = await fetchTokenAccount(agentQuoteEscrowAta)
@@ -265,7 +272,7 @@ describe('aegis adversarial suite', () => {
       vaultDestAta: vaultDestRiskyAta,
       omitFinalize: true,
     })
-    await expect(sendTx(tx)).rejects.toThrow(/0x1789|MissingFinalizeIx/)
+    await expectRevert(sendTx(tx), /0x1789|MissingFinalizeIx/)
     const vaultQuote = await fetchTokenAccount(vaultQuoteAta)
     expect(vaultQuote.amount).toBe(DEPOSIT - SWAP_AMOUNT)
   })
@@ -290,7 +297,7 @@ describe('aegis adversarial suite', () => {
         expires,
         vaultDestAta: vaultDestRiskyAta,
       })
-      await expect(sendTx(tx)).rejects.toThrow(pattern)
+      await expectRevert(sendTx(tx), pattern)
     }
     // Hard-cap exhaustion: 1 of 5 quote units/hour already spent by the first
     // successful swap; a 5-unit trade overflows the immutable 5/hour cap.
@@ -303,7 +310,7 @@ describe('aegis adversarial suite', () => {
       expires,
       vaultDestAta: vaultDestRiskyAta,
     })
-    await expect(sendTx(tx)).rejects.toThrow(/0x1780|HardwareBiometricRequired/)
+    await expectRevert(sendTx(tx), /0x1780|HardwareBiometricRequired/)
     const vaultQuote = await fetchTokenAccount(vaultQuoteAta)
     expect(vaultQuote.amount).toBe(DEPOSIT - SWAP_AMOUNT)
   })
@@ -312,20 +319,20 @@ describe('aegis adversarial suite', () => {
     const nonce = 1n
     const expires = await nowPlus(60n)
     const rogue = await generateKeyPair()
-    const rogueSigner = createSignerFromKeyPair(rogue)
+    const rogueSigner = await createSignerFromKeyPair(rogue)
     const attestation = buildAttestation({ vault: vaultPda, mint: riskyMint.address, priceE6: 1_000_000n, liquidityE6: 25_000_000_000n, top10Bps: 4_000, flags: 0, expiresAtTs: expires })
     const tx = await buildGuardedSwapTx({
       agent,
       attestation,
       attestationSignature: await signBytes(rogue.privateKey, attestation),
-      attestationPubkey: getAddressDecoder().decode(rogueSigner.address),
+      attestationPubkey: base58ToBytes(rogueSigner.address),
       amountIn: SWAP_AMOUNT,
       minOut: await quoteAmmMinOut(SWAP_AMOUNT),
       nonce,
       expires,
       vaultDestAta: vaultDestRiskyAta,
     })
-    await expect(sendTx(tx)).rejects.toThrow(/0x1776|OracleKeyMismatch/)
+    await expectRevert(sendTx(tx), /0x1776|OracleKeyMismatch/)
   })
 
   it('rejects expired attestations (fail-closed)', async () => {
@@ -341,7 +348,7 @@ describe('aegis adversarial suite', () => {
       expires: await nowPlus(60n),
       vaultDestAta: vaultDestRiskyAta,
     })
-    await expect(sendTx(tx)).rejects.toThrow(/0x1777|AttestationExpired/)
+    await expectRevert(sendTx(tx), /0x1777|AttestationExpired/)
   })
 
   it('completes the Secp256r1SigVerify hardware co-sign path (biometric rescue)', async () => {
@@ -388,12 +395,12 @@ describe('aegis adversarial suite', () => {
       expires,
       vaultDestAta: vaultDestRiskyAta,
     })
-    await expect(sendTx(tx)).rejects.toThrow(/0x1788|InvalidNonce/)
+    await expectRevert(sendTx(tx), /0x1788|InvalidNonce/)
   })
 
   it('only the owner can withdraw; a random signer cannot', async () => {
     const agentQuoteAta = agentQuoteEscrowAta
-    await expect(
+    await expectRevert(
       send([
         getWithdrawQuoteInstruction({
           owner: agent,
@@ -403,12 +410,14 @@ describe('aegis adversarial suite', () => {
           amount: 1n,
         }),
       ]),
-    ).rejects.toThrow(/UnauthorizedOwner|0x1772|has_one/)
+      /ConstraintSeeds|UnauthorizedOwner|0x1772|has_one|0x7d6/,
+    )
     await send([
       getWithdrawQuoteInstruction({ owner, vault: vaultPda, vaultQuoteAta, ownerQuoteAta, amount: 1_000_000n }),
     ])
     const vaultQuote = await fetchTokenAccount(vaultQuoteAta)
-    expect(vaultQuote.amount).toBe(DEPOSIT - SWAP_AMOUNT - 1_000_000n)
+    // 10 deposited - 1 autonomous swap - 1 hardware co-sign - 1 withdrawn.
+    expect(vaultQuote.amount).toBe(DEPOSIT - SWAP_AMOUNT - SWAP_AMOUNT - 1_000_000n)
   })
 })
 
@@ -417,7 +426,7 @@ describe('aegis adversarial suite', () => {
 // ---------------------------------------------------------------------------
 
 async function clockUnixTimestamp(): Promise<number> {
-  const info = await rpc.getAccountInfo('SysvarC1ock1111111111111111111111111111111' as never, { encoding: 'base64' }).send()
+  const info = await rpc.getAccountInfo('SysvarC1ock11111111111111111111111111111111' as never, { encoding: 'base64' }).send()
   if (!info.value) throw new Error('Clock sysvar missing')
   return Buffer.from(info.value.data[0], 'base64').readBigInt64LE(32) as unknown as number
 }
@@ -428,21 +437,50 @@ async function nowPlus(seconds: bigint): Promise<bigint> {
 
 async function send(instructions: Instruction[]): Promise<string> {
   const { value: latestBlockhash } = await rpc.getLatestBlockhash().send()
-  const tx = await pipe(
+  const message = pipe(
     createTransactionMessage({ version: 0 }),
-    (m) => setTransactionMessageFeePayerSigner(payer, m),
+    (m) => setTransactionMessageFeePayerSigner(requirePayer(), m),
     (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
     ...instructions.map((ix) => (m: Parameters<typeof appendTransactionMessageInstruction>[1]) => appendTransactionMessageInstruction(ix, m)),
-    (m) => signTransactionMessageWithSigners(m),
   )
-  assertIsTransactionWithBlockhashLifetime(tx)
-  await sendAndConfirm(tx, { commitment: 'confirmed' })
-  return getSignatureFromTransaction(tx)
+  const signed = await signTransactionMessageWithSigners(message)
+  // Simulate first so failures surface the REAL program logs.
+  const { getBase64EncodedWireTransaction } = await import('@solana/kit')
+  const sim = await rpc.simulateTransaction(getBase64EncodedWireTransaction(signed), {
+    encoding: 'base64',
+    sigVerify: false,
+    replaceRecentBlockhash: true,
+  }).send()
+  if (sim.value.err) {
+    console.error('SIM LOGS:', JSON.stringify(sim.value.logs, null, 1))
+    console.error('SIM ERR:', JSON.stringify(sim.value.err, (_k, v) => (typeof v === 'bigint' ? String(v) : v)))
+  }
+  await sendAndConfirm(signed, { commitment: 'confirmed' })
+  return getSignatureFromTransaction(signed)
 }
 
 async function sendTx(tx: Parameters<typeof sendAndConfirm>[0]): Promise<string> {
   await sendAndConfirm(tx, { commitment: 'confirmed' })
   return getSignatureFromTransaction(tx)
+}
+
+/**
+ * Asserts a transaction reverts with the expected AegisError. Kit wraps the
+ * runtime message; the REAL reason lives in the simulation logs, so both the
+ * message and the logs are matched.
+ */
+async function expectRevert(promise: Promise<unknown>, pattern: RegExp): Promise<void> {
+  try {
+    await promise
+    throw new Error(`Expected revert matching ${pattern} but the transaction succeeded`)
+  } catch (error) {
+    const e = error as Error & { context?: { logs?: unknown } }
+    const logs = Array.isArray(e.context?.logs) ? (e.context?.logs as string[]).join('\n') : ''
+    const haystack = `${e.message}\n${logs}`
+    if (!pattern.test(haystack)) {
+      throw new Error(`Revert reason mismatch.\nExpected: ${pattern}\nGot: ${haystack.slice(0, 2000)}`)
+    }
+  }
 }
 
 interface TokenAccountData {
@@ -457,9 +495,13 @@ async function fetchTokenAccount(address: string): Promise<TokenAccountData> {
   const data = Buffer.from(info.value.data[0], 'base64')
   return {
     amount: data.readBigUInt64LE(64),
-    mint: getAddressDecoder().decode(new Uint8Array(data.subarray(0, 32))),
-    owner: getAddressDecoder().decode(new Uint8Array(data.subarray(32, 64))),
+    mint: getAddressFromBytes(new Uint8Array(data.subarray(0, 32))),
+    owner: getAddressFromBytes(new Uint8Array(data.subarray(32, 64))),
   }
+}
+
+function getAddressFromBytes(bytes: Uint8Array): string {
+  return getAddressDecoder().decode(bytes)
 }
 
 async function findAtaAddress(owner: string, mint: string): Promise<[string, number]> {

@@ -311,6 +311,8 @@ pub struct FaucetAirdrop<'info> {
         has_one = mint @ AmmError::AccountMismatch,
     )]
     pub faucet_authority: Account<'info, FaucetAuthority>,
+    /// Writable: the token program debits the mint supply on mint_to.
+    #[account(mut)]
     pub mint: Account<'info, Mint>,
     /// Recipient's real token account (created on first airdrop).
     #[account(

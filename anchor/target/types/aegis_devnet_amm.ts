@@ -40,6 +40,10 @@ export type AegisDevnetAmm = {
         },
         {
           "name": "mint",
+          "docs": [
+            "Writable: the token program debits the mint supply on mint_to."
+          ],
+          "writable": true,
           "relations": [
             "faucetAuthority"
           ]

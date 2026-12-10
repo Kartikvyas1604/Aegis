@@ -31,13 +31,14 @@ function concat(...parts: Uint8Array[]): Uint8Array {
 
 /**
  * Signature-verify precompile instruction data (shared by Ed25519 and
- * Secp256r1 — Agave wire format, parsed by aegis_vault's introspection):
+ * Secp256r1 — the Agave wire format, parsed by aegis_vault's introspection):
  *
- * [0..2] num_signatures u16 (=1) | [2..4] padding u16 (=0)
- * [4..6] signature_offset | [6..8] signature_ix (0xFFFF = self)
- * [8..10] public_key_offset | [10..12] public_key_ix (0xFFFF = self)
- * [12..14] message_offset | [14..16] message_length | [16..18] message_ix
- * then the raw signature / public key / message bytes at those offsets.
+ * [0] num_signatures u8 (=1) | [1] padding u8 (=0)
+ * [2..4] signature_offset | [4..6] signature_ix (0xFFFF = self)
+ * [6..8] public_key_offset | [8..10] public_key_ix (0xFFFF = self)
+ * [10..12] message_offset | [12..14] message_length | [14..16] message_ix
+ * then the raw public key / signature / message bytes at those offsets
+ * (public key FIRST, then signature, then message — the Agave builder order).
  */
 export function buildSignatureVerifyInstruction(input: {
   programId: string
@@ -45,21 +46,22 @@ export function buildSignatureVerifyInstruction(input: {
   publicKey: Uint8Array
   message: Uint8Array
 }): Instruction {
-  const sigOffset = 18
-  const pkOffset = sigOffset + input.signature.length
-  const msgOffset = pkOffset + input.publicKey.length
-  const header = new Uint8Array(18)
+  const headerLen = 16
+  const pkOffset = headerLen
+  const sigOffset = pkOffset + input.publicKey.length
+  const msgOffset = sigOffset + input.signature.length
+  const header = new Uint8Array(headerLen)
   const view = new DataView(header.buffer)
-  view.setUint16(0, 1, true)
-  view.setUint16(2, 0, true)
-  view.setUint16(4, sigOffset, true)
-  view.setUint16(6, 0xffff, true)
-  view.setUint16(8, pkOffset, true)
-  view.setUint16(10, 0xffff, true)
-  view.setUint16(12, msgOffset, true)
-  view.setUint16(14, input.message.length, true)
-  view.setUint16(16, 0xffff, true)
-  const data = concat(header, input.signature, input.publicKey, input.message)
+  view.setUint8(0, 1)
+  view.setUint8(1, 0)
+  view.setUint16(2, sigOffset, true)
+  view.setUint16(4, 0xffff, true)
+  view.setUint16(6, pkOffset, true)
+  view.setUint16(8, 0xffff, true)
+  view.setUint16(10, msgOffset, true)
+  view.setUint16(12, input.message.length, true)
+  view.setUint16(14, 0xffff, true)
+  const data = concat(header, input.publicKey, input.signature, input.message)
   return { programAddress: input.programId as never, accounts: [], data }
 }
 
@@ -106,7 +108,7 @@ export function buildCreateAccountInstruction(input: {
       { address: input.payer as never, role: 3 /* writable + signer */ },
       { address: input.newAccount as never, role: 1 /* writable */ },
     ],
-    data: concat(u32(0), u32(input.space), u64(input.lamports)),
+    data: concat(u32.encode(0), u32.encode(input.space), u64.encode(input.lamports)),
   }
 }
 
@@ -119,7 +121,7 @@ export function buildInitializeAccount3Instruction(input: {
   return {
     programAddress: TOKEN_PROGRAM_ID as never,
     accounts: [{ address: input.account as never, role: 1 }],
-    data: concat(u8(18), base58ToBytes(input.owner)),
+    data: concat(u8.encode(18), base58ToBytes(input.owner)),
   }
 }
 
@@ -135,18 +137,28 @@ export function buildCreateAtaInstruction(input: {
   owner: string
   mint: string
 }): Instruction {
+  const payerAddress = addressOf(input.payer)
+  // When the payer is passed as a Signer object, attach it so the transaction
+  // compiler collects its REAL signature.
+  const payerMeta: { address: string; role: number; signer?: unknown } = { address: payerAddress, role: 3 }
+  if (typeof input.payer !== 'string') payerMeta.signer = input.payer
   return {
     programAddress: ASSOCIATED_TOKEN_PROGRAM_ID as never,
     accounts: [
-      { address: input.payer as never, role: 3 },
+      payerMeta as never,
       { address: input.ata as never, role: 1 },
-      { address: input.owner as never, role: 0 },
-      { address: input.mint as never, role: 0 },
+      { address: addressOf(input.owner) as never, role: 0 },
+      { address: addressOf(input.mint) as never, role: 0 },
       { address: SYSTEM_PROGRAM_ID as never, role: 0 },
       { address: TOKEN_PROGRAM_ID as never, role: 0 },
     ],
-    data: u8(1),
+    data: u8.encode(1),
   }
+}
+
+/** Accepts an address string or a Signer object with an `address` field. */
+function addressOf(value: string | { address: string }): string {
+  return typeof value === 'string' ? value : value.address
 }
 
 
@@ -167,7 +179,7 @@ export function buildTokenTransferInstruction(input: {
   return {
     programAddress: TOKEN_PROGRAM_ID as never,
     accounts,
-    data: concat(u8(3), u64(input.amount)),
+    data: concat(u8.encode(3), u64.encode(input.amount)),
   }
 }
 
@@ -185,7 +197,7 @@ export function buildMintToInstruction(input: {
       { address: input.destination as never, role: 1 },
       { address: input.authority as never, role: 2 /* PDA CPI signer */ },
     ],
-    data: concat(u8(7), u64(input.amount)),
+    data: concat(u8.encode(7), u64.encode(input.amount)),
   }
 }
 
