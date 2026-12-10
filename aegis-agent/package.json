@@ -1,0 +1,26 @@
+{
+  "name": "aegis-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AEGIS autonomous trading daemon — real flash-guard swaps, hardware-biometric escalation",
+  "type": "module",
+  "scripts": {
+    "bot": "tsx src/cli.ts bot",
+    "trade": "tsx src/cli.ts trade",
+    "fund": "tsx src/cli.ts fund",
+    "status": "tsx src/cli.ts status",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@solana/kit": "^8.6.0",
+    "dotenv": "^17.2.3",
+    "tweetnacl": "^1.0.3",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

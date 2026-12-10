@@ -99,3 +99,6 @@ aegis-agent/dist/
 
 # ---- Internal working documents --------------------------------------------
 agent/
+aegis-agent/.env
+aegis-agent/.env.oracle
+aegis-agent/node_modules/
