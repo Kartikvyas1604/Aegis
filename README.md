@@ -54,10 +54,10 @@ A wallet owner sets an immutable **hourly hard cap** onchain and a risk policy (
 
 1. **`ix[0]`** verify a signature precompile — either the oracle's **Ed25519 RiskAttestation** (autonomous) or the owner's **hardware P-256 co-signature** (rescue);
 2. **`ix[1]`** `begin_guarded_swap` — introspects `ix[0]` (exact pubkey + exact 94-byte/128-byte payloads), enforces every policy value + the immutable hard cap from the live attestation, **proves `finalize_guarded_swap` exists later in this exact transaction**, and funds a dedicated empty escrow;
-3. **`ix[2]`** executes the real swap (devnet: `aegis_devnet_amm` constant-product AMM; mainnet: Jupiter v6) paying into a **vault-owned ATA**;
+3. **`ix[2]`** executes the real swap through the `aegis_devnet_amm` constant-product AMM, paying into a **vault-owned ATA**;
 4. **`ix[3]`** `finalize_guarded_swap` — asserts the vault-owned destination ATA gained ≥ `min_out` tokens **and the escrow is completely empty**, so a skim of even one base unit reverts the entire transaction.
 
-Blocked attacks surface on the phone as a full-screen co-sign challenge: the app shows what the bot tried, the exact CoinGecko red flags, and a live expiry countdown — approve with the hardware chip (`Secp256r1SigVerify`) or reject.
+Blocked attacks surface on the phone as a full-screen co-sign challenge: the app shows what the bot tried, the exact CoinGecko red flags, and a live expiry countdown — approve with the hardware chip (`Secp256r1SigVerify`) or reject. Attempts blocked in preflight are labeled honestly ("no tx on chain · 0 lamports spent") — only attempts that actually landed carry an Explorer link.
 
 ### Why this passes brutal judges
 
