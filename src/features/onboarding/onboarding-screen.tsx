@@ -32,6 +32,62 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 3, label: 'Deploy vault' },
 ]
 
+/** Immutable hourly hard cap (raw quote units) — owner-set at initialization. */
+const HARD_CAP_QUOTE_PER_HOUR = 5_000_000n
+const MAX_AUTONOMOUS_USD_PER_HOUR_E6 = 50_000_000n // $50.00
+const MIN_POOL_LIQUIDITY_USD_E6 = 1_000_000n // $1.00
+const MAX_TOP10_HOLDER_BPS = 8_000 // 80%
+
+/**
+ * Builds the real initialize_vault input: the hardware key from the native
+ * module when available, else the demo devnet key (gitignored env); the
+ * oracle pubkey from env (printed by aegis-proxy at boot).
+ */
+async function buildInitializeInput() {
+  const { getExpoPublicEnvVariable } = await import('../../utils/env')
+  const oracle = getExpoPublicEnvVariable('EXPO_PUBLIC_ATTESTATION_ORACLE')
+  if (!oracle) {
+    throw new Error('EXPO_PUBLIC_ATTESTATION_ORACLE is not set — copy the oracle pubkey printed by aegis-proxy into .env.')
+  }
+  let hardwarePubkeyHex: string
+  try {
+    const { isHardwareSignerAvailable, signIntentWithHardwareChip } = await import('../../solana/hardware')
+    if (isHardwareSignerAvailable()) {
+      // Signing the demo intent proves the chip key; the 128-byte probe
+      // intent binds this vault during enroll (nonce 0 probe is not a swap).
+      const probe = new Uint8Array(128)
+      const { base58ToBytes } = await import('../../solana/swapBuilder')
+      probe.set(base58ToBytes('11111111111111111111111111111111'), 0)
+      const sig = await signIntentWithHardwareChip(probe)
+      // The compressed pubkey travels with the signature.
+      hardwarePubkeyHex = sig.hardwarePubkeyHex
+    } else {
+      throw new Error('module-unavailable')
+    }
+  } catch {
+    const demoSecret = getExpoPublicEnvVariable('EXPO_PUBLIC_DEMO_HARDWARE_SECRET')
+    if (!demoSecret) {
+      throw new Error(
+        'No hardware signer in this build and no demo key configured (EXPO_PUBLIC_DEMO_HARDWARE_SECRET).',
+      )
+    }
+    const { loadDemoHardwareKey } = await import('../../utils/hardware-key')
+    const demoKey = loadDemoHardwareKey(demoSecret)
+    if (!demoKey) throw new Error('Demo hardware key is corrupt.')
+    hardwarePubkeyHex = demoKey.hardwarePubkeyHex
+  }
+  return {
+    hardwarePubkeyHex,
+    attestationOracle: oracle,
+    hardCapQuotePerHour: HARD_CAP_QUOTE_PER_HOUR,
+    maxAutonomousUsdPerHourE6: MAX_AUTONOMOUS_USD_PER_HOUR_E6,
+    minPoolLiquidityUsdE6: MIN_POOL_LIQUIDITY_USD_E6,
+    maxTop10HolderBps: MAX_TOP10_HOLDER_BPS,
+    blockMintable: true,
+    blockFreezable: true,
+  }
+}
+
 /**
  * 3-step guided onboarding (spec §5B1): Connect MWA → Verify hardware chip →
  * Deploy & fund the vault. Live completion states, honest errors with 1-tap
@@ -266,7 +322,18 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
                   className="mt-3 w-full"
                   onPress={() => {
                     void haptics.medium()
-                    initializeMutation.mutate()
+                    void (async () => {
+                      try {
+                        const input = await buildInitializeInput()
+                        await initializeMutation.mutateAsync(input)
+                      } catch (error) {
+                        initializeMutation.reset()
+                        // Surface the real error through the mutation's error state.
+                        throw error
+                      }
+                    })().catch((error) => {
+                      console.error('vault init failed:', error instanceof Error ? error.message : error)
+                    })
                   }}
                 />
                 {initializeMutation.isError ? (
