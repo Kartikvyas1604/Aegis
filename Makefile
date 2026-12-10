@@ -34,7 +34,7 @@ anchor-test:
 
 scan-secrets:
 	@echo "==> scanning tracked files for secrets"
-	@! git grep -nE "CG-[A-Za-z0-9]{20,}|COINGECKO_API_KEY=CG|ORACLE_SECRET_KEY=[A-Za-z0-9+/]{20,}|AGENT_SECRET_KEY=[1-9A-HJ-NP-Za-km-z]{80,}" -- ':!*.md' ':!.env.example' ':!aegis-proxy/.env.example' 2>/dev/null || \
+	@! git grep -nE "CG-[A-Za-z0-9]{20,}|COINGECKO_API_KEY=CG|ORACLE_SECRET_KEY=[A-Za-z0-9+/]{20,}|AGENT_SECRET_KEY=[1-9A-HJ-NP-Za-km-z]{80,}" -- ':!*.md' ':!.env.example' ':!aegis-proxy/.env.example' ':!Makefile' 2>/dev/null || \
 	(echo "❌ secret-like strings found in tracked files" && exit 1)
 	@echo "✅ no secrets in tracked files"
 
