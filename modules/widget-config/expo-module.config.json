@@ -1,0 +1,7 @@
+{
+  "name": "aegisWidget",
+  "platforms": ["android"],
+  "android": {
+    "modules": ["expo.modules.aegiswidget.WidgetConfigModule"]
+  }
+}

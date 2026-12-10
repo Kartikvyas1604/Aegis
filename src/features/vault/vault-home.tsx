@@ -1,6 +1,6 @@
 import { openURL } from 'expo-linking'
 import { RefreshCw, SlidersHorizontal, Waves } from 'lucide-react-native'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCSSVariable } from 'uniwind'
@@ -21,6 +21,8 @@ import { cssColorToRgba } from '../../utils/css-color'
 import { useQuotePriceUsd } from './use-quote-price'
 import { VaultHero } from './vault-hero'
 import { useVaultQuery } from './use-vault-query'
+import { configureWidget, isWidgetModuleAvailable } from '../../../modules/widget-config'
+import { proxyBaseUrl, ProxyNotConfiguredError } from '../../api/proxyClient'
 import { useSeekerCheck } from '../seeker/use-seeker-check'
 import { getQuoteMint, getVaultProgramId } from './vault-addresses'
 
@@ -58,6 +60,20 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
   }, [])
   const vaultQuery = useVaultQuery()
   const vault = vaultQuery.data
+
+  // Push the live proxy + vault config into the native home-screen widget
+  // whenever the vault arms (real native state, real refresh broadcast).
+  useEffect(() => {
+    if (!isWidgetModuleAvailable() || !vault?.exists) return
+    let proxyUrl: string | null = null
+    try {
+      proxyUrl = proxyBaseUrl()
+    } catch (error) {
+      if (error instanceof ProxyNotConfiguredError) return
+      throw error
+    }
+    void configureWidget(proxyUrl, vault.address.toString())
+  }, [vault?.exists, vault?.address])
   const quoteMintStr = quoteMint?.toString() ?? null
   const canPrice = programConfigured && quoteMint != null && !!vault?.exists && vault.quoteRaw != null
   const quotePriceQuery = useQuotePriceUsd(quoteMintStr, canPrice)
