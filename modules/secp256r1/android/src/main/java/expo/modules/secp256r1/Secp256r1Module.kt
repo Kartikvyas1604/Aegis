@@ -15,6 +15,7 @@ import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.Signature
+import java.security.PrivateKey
 import java.security.spec.ECGenParameterSpec
 
 /**
@@ -187,7 +188,7 @@ class Secp256r1Module : Module() {
   /** SHA256withECDSA over the raw bytes, then DER → 64-byte low-S (r||s). */
   private fun signRaw(keyPair: KeyPair, rawBytes: ByteArray): ByteArray {
     val signature = Signature.getInstance("SHA256withECDSA")
-    signature.initSign(keyPair.privateKey)
+    signature.initSign(keyPair.private as PrivateKey)
     signature.update(rawBytes)
     return derToLowSRaw64(signature.sign())
   }

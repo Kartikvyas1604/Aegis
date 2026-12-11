@@ -1,9 +1,0 @@
-expo.modules.aegiswidget.widget-config-pngs-0 /Users/0xkartikvyas/project/Aegis/modules/widget-config/android/build/generated/res/pngs/release
-expo.modules.aegiswidget.widget-config-updated_navigation_xml-1 /Users/0xkartikvyas/project/Aegis/modules/widget-config/android/build/generated/updated_navigation_xml/release
-expo.modules.aegiswidget.widget-config-mergeReleaseResources-2 /Users/0xkartikvyas/project/Aegis/modules/widget-config/android/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
-expo.modules.aegiswidget.widget-config-mergeReleaseResources-3 /Users/0xkartikvyas/project/Aegis/modules/widget-config/android/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
-expo.modules.aegiswidget.widget-config-release-4 /Users/0xkartikvyas/project/Aegis/modules/widget-config/android/build/intermediates/merged_res/release/mergeReleaseResources
-expo.modules.aegiswidget.widget-config-release-5 /Users/0xkartikvyas/project/Aegis/modules/widget-config/android/build/intermediates/packaged_res/release/packageReleaseResources
-expo.modules.aegiswidget.widget-config-main-6 /Users/0xkartikvyas/project/Aegis/modules/widget-config/android/src/main/res
-expo.modules.aegiswidget.widget-config-release-7 /Users/0xkartikvyas/project/Aegis/modules/widget-config/android/src/release/res
-gradleHome-0 /Users/0xkartikvyas/.gradle

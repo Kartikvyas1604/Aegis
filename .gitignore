@@ -72,6 +72,9 @@ app-example
 /android/app/src/main/res/drawable*
 !/android/app/src/main/AndroidManifest.xml
 !/android/app/build.gradle
+/android/app/build/
+/modules/*/android/build/
+/modules/*/android/.cxx/
 !/android/build.gradle
 !/android/gradle.properties
 !/android/settings.gradle
