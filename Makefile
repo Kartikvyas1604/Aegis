@@ -71,3 +71,16 @@ demo:
 
 clean:
 	rm -rf anchor/target aegis-proxy/data/aegis.sqlite* node_modules/.cache
+
+.PHONY: judge
+
+## Judge flow (emulator): proxy up + adb reverse + agent worker — everything a
+## judge needs after installing the APK. Run on the host BEFORE opening the app.
+judge:
+	@echo "==> starting aegis-proxy (CoinGecko + relay)"
+	@make proxy -s
+	@echo "==> starting the agent relay worker"
+	(cd aegis-agent && pnpm bot &)
+	@echo "==> forwarding device localhost:8080 -> host:8080 (emulator)"
+	@adb reverse tcp:8080 tcp:8080 || echo "  (adb not found — start the emulator first)"
+	@echo "✅ judge flow ready — open AEGIS on the device/emulator"

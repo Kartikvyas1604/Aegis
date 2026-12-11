@@ -12,10 +12,12 @@ Non-custodial, hardware-enclave (`secp256r1`) **transaction firewall** for Solan
 
 | Step | Action |
 |---|---|
-| 1 | **Start the backend**: `make dev` (boots `aegis-proxy` + `aegis-agent`; needs a CoinGecko key, see below) |
+| 1 | **Start the judge flow**: `make judge` — boots `aegis-proxy` (live CoinGecko), the agent relay worker, and forwards device `localhost:8080` to the host (`adb reverse`) |
 | 2 | **Install the APK** (GitHub Releases) on a Seeker or Android emulator with Fake Wallet — connect, onboard, deploy the vault on devnet (the app links the faucet when a wallet has no SOL) |
-| 3 | **Run the demo loop**: `pnpm --filter aegis-agent exec tsx scripts/full-loop-demo.ts` — watch the bot trade get **blocked onchain**, the phone wake up with the co-sign challenge, approve with the hardware chip, and the rescued swap settle with an Explorer link |
-| 4 | **Trigger from the app**: Activity → *Trigger Live Agent Trade (Risky)* → the firewall blocks it → the co-sign modal slides up → fingerprint → executed. Every event shows a clickable Explorer proof |
+| 3 | **Trigger from the app**: Policy → paste a CA → *Guarded swap (hardware chip)*, or Activity → *Trigger Live Agent Trade (Risky)* → the firewall blocks it → the co-sign modal slides up → fingerprint → executed. Every event shows a clickable Explorer proof |
+| 4 | **CLI demo loop (optional)**: `pnpm --filter aegis-agent exec tsx scripts/full-loop-demo.ts` — the full bot-blocked → phone-wakes-up → fingerprint-approves → settles loop with Explorer links |
+
+Emulator networking: the APK points `EXPO_PUBLIC_PROXY_URL` at `http://10.0.2.2:8080` — the Android emulator's alias for the host's loopback, so `make judge` on the host is all a judge needs. On a **physical Seeker**, set `EXPO_PUBLIC_PROXY_URL` to the host's LAN IP and rebuild (one line in `.env`).
 
 **Live devnet state (pre-deployed for judges):**
 
