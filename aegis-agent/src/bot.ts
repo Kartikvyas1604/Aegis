@@ -207,6 +207,29 @@ export interface BotHandle {
   connect(): { close(): void; isOnline(): boolean }
 }
 
+/** Broadcasts a failed transaction for real (skipPreflight) so the block
+ * carries a clickable Explorer proof instead of a placeholder. */
+async function landFailedTx(
+  kit: ReturnType<typeof createKit>,
+  tx: Parameters<typeof sendTx>[1],
+): Promise<string> {
+  const { getBase64EncodedWireTransaction } = await import('@solana/kit')
+  const wire = getBase64EncodedWireTransaction(tx)
+  const rpc = kit.rpc as unknown as {
+    sendTransaction: (
+      wire: string,
+      config: { skipPreflight?: boolean; encoding?: string },
+    ) => { send: () => Promise<string> }
+  }
+  const signature = await rpc
+    .sendTransaction(wire, { skipPreflight: true, encoding: 'base64' })
+    .send()
+  // Give the block a moment to finalize before the phone opens the link.
+  const { setTimeout: sleep } = await import('node:timers/promises')
+  await sleep(400)
+  return signature
+}
+
 export function createBot(keypair: nacl.SignKeyPair): BotHandle {
   const log = (line: string): void => console.log(`[aegis-agent] ${line}`)
   const state: BotState = { pendingChallenges: new Map() }
@@ -260,7 +283,7 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
         expiresAtTs: context.expiresAtTs,
       })
       const tx = await buildGuardedSwapTx(kit, agent, { kind: 'autonomous', attestation, intent, context })
-      const outcome = await (async (): Promise<{ settled: string } | { blocked: string }> => {
+      const outcome = await (async (): Promise<{ settled: string } | { blocked: string; failedTxSig: string | null }> => {
         try {
           return { settled: await sendTx(kit, tx as never) }
         } catch (error) {
@@ -310,7 +333,7 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
         nonce: String(context.nonce),
         expiresAtTs: Number(context.expiresAtTs),
         raw128BytesHex: Buffer.from(intent).toString('hex'),
-        failedTxSig: base58Encode(new Uint8Array(64).fill(1)), // the blocked tx never landed; the vault revert is the proof
+        failedTxSig: outcome.failedTxSig ?? base58Encode(new Uint8Array(64).fill(1)), // real failed tx when landed; placeholder otherwise (rendered honestly by the modal)
         riskReport: attestation.riskReport,
       })
       // Register the pending attempt so COSIGN_SIGNED can rebuild + execute.
