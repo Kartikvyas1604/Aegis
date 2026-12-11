@@ -11,6 +11,8 @@ import { Card } from '../../components/ui/card'
 import { ErrorState } from '../../components/ui/states'
 import { useVaultProgram } from '../vault/use-vault-program'
 import { useVaultQuery } from '../vault/use-vault-query'
+import { useWallet } from '../wallet/use-wallet'
+import { runHardwareGuardedSwap } from '../../solana/swapBuilder'
 import { haptics } from '../../theme/tokens'
 import { cssColorToRgba } from '../../utils/css-color'
 
@@ -103,6 +105,45 @@ export function PolicyScreen() {
   // Real onchain save via set_policy (owner-signed, MWA). The vault must
   // exist first — the screen surfaces that honestly when it doesn't.
   const { setPolicyMutation } = useVaultProgram()
+
+  // 1-tap guarded swap (spec §5B2): the hardware chip signs the canonical
+  // intent and the wallet (fee payer) broadcasts the atomic flash-guard tx.
+  const wallet = useWallet()
+  const [swapPhase, setSwapPhase] = useState<'idle' | 'signing' | 'sending' | 'settled'>('idle')
+  const [swapError, setSwapError] = useState<Error | null>(null)
+  const [swapSig, setSwapSig] = useState<string | null>(null)
+  const canGuardedSwap = wallet.address != null && vault?.exists && scannedMint != null && risk.report != null
+
+  async function guardedSwap() {
+    if (!wallet.address || !scannedMint) return
+    setSwapError(null)
+    setSwapSig(null)
+    try {
+      setSwapPhase('signing')
+      void haptics.medium()
+      const { signAndSendTransactions } = wallet as unknown as {
+        signAndSendTransactions: (
+          txs: { messageBytes: Uint8Array; signatures: Record<string, Uint8Array> }[],
+        ) => Promise<string[]>
+      }
+      const { txSig } = await runHardwareGuardedSwap(
+        {
+          ownerAddress: wallet.address,
+          amountIn: 1_000_000n, // 1.000000 quote — the demo trade size
+          targetMint: scannedMint,
+        },
+        async (wire) => (await signAndSendTransactions([{ messageBytes: wire, signatures: {} }]))[0],
+      )
+      setSwapPhase('settled')
+      setSwapSig(txSig)
+      void haptics.notify('success')
+    } catch (error) {
+      setSwapPhase('idle')
+      setSwapError(error instanceof Error ? error : new Error(String(error)))
+      void haptics.notify('error')
+    }
+  }
+
   const savePolicyMutation = {
     ...setPolicyMutation,
     mutate: () =>
@@ -163,15 +204,44 @@ export function PolicyScreen() {
             {inputError ? <Text className="mt-1.5 text-xs font-body text-danger">{inputError}</Text> : null}
 
             {scannedMint ? (
-              <TokenIntelCard
-                mint={scannedMint}
-                report={risk.report}
-                ohlcv={risk.ohlcv}
-                isLoading={risk.isLoading}
-                error={risk.error}
-                onRetry={risk.refetch}
-                className="mt-3"
-              />
+              <>
+                <TokenIntelCard
+                  mint={scannedMint}
+                  report={risk.report}
+                  ohlcv={risk.ohlcv}
+                  isLoading={risk.isLoading}
+                  error={risk.error}
+                  onRetry={risk.refetch}
+                  className="mt-3"
+                />
+
+                {/* 1-tap guarded swap — hardware chip + wallet fee payer */}
+                {vault?.exists && risk.report ? (
+                  <View className="mt-3">
+                    <Button
+                      label={swapPhase === 'idle' ? 'Guarded swap · 1.00 (hardware chip)' : swapPhase === 'signing' ? 'Approve on the hardware chip…' : swapPhase === 'sending' ? 'Broadcasting atomic swap…' : 'Settled onchain ✓'}
+                      icon={<ShieldCheck size={16} color={successColor} aria-hidden />}
+                      loading={swapPhase === 'signing' || swapPhase === 'sending'}
+                      disabled={swapPhase !== 'idle'}
+                      onPress={() => void guardedSwap()}
+                      className="w-full"
+                    />
+                    {swapError ? (
+                      <ErrorState error={swapError} onRetry={() => void guardedSwap()} className="mt-2" />
+                    ) : null}
+                    {swapSig ? (
+                      <Text className="mt-1 text-center font-mono text-[11px] text-success" numberOfLines={1}>
+                        {swapSig.slice(0, 18)}… settled ✓
+                      </Text>
+                    ) : null}
+                    {risk.report.level === 'blocked' ? (
+                      <Text className="mt-1 text-center text-[11px] font-body text-danger">
+                        This token tripped the policy — the chip signature will NOT bypass the vault: the swap reverts unless you co-sign, and the vault still enforces the hard cap.
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </>
             ) : (
               <Text className="mt-2 text-xs font-body text-muted-foreground">
                 Paste any Solana CA to see live CoinGecko security data before you touch it.

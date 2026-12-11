@@ -8,7 +8,6 @@ import {
   pipe,
   setTransactionMessageFeePayerSigner,
   setTransactionMessageLifetimeUsingBlockhash,
-  signTransactionMessageWithSigners,
   type Instruction,
 } from '@solana/kit'
 import {
@@ -227,10 +226,10 @@ export async function runHardwareGuardedSwap(
   for (const ix of instructions) {
     message = appendTransactionMessageInstruction(ix, message) as typeof message
   }
-  // The MWA wallet signs the fee-payer role; the vault PDA signs inside.
-  const signed = await signTransactionMessageWithSigners(message as never)
-  const wireBase64 = getBase64EncodedWireTransaction(signed)
-  const wire = base64ToBytes(wireBase64)
+  // Nobody signs locally — MWA adds the wallet's fee-payer signature (the
+  // vault PDA signs inside the program for its own transfers).
+  const compiled = await partiallySignTransactionMessageWithSigners(message as never)
+  const wire = new Uint8Array(Buffer.from(getBase64EncodedWireTransaction(compiled), 'base64'))
   const txSig = await send(wire)
   return { txSig, intentHex: Buffer.from(intent).toString('hex') }
 }
