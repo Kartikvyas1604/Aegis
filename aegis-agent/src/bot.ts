@@ -234,12 +234,17 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
   const log = (line: string): void => console.log(`[aegis-agent] ${line}`)
   const state: BotState = { pendingChallenges: new Map() }
 
-  const runOnce = async (kind: 'safe' | 'risky'): Promise<'settled' | 'escalated' | 'failed'> => {
+  const runOnce = async (
+    kind: 'safe' | 'risky',
+    requestedVault?: string,
+  ): Promise<'settled' | 'escalated' | 'failed'> => {
     const kit = createKit(SOLANA_RPC)
     const agent = await agentSigner(keypair)
     try {
-      const vault = process.env.VAULT_PUBKEY
-      if (!vault) throw new Error('VAULT_PUBKEY is not set — run `pnpm status` after onboarding the vault')
+      // The requesting vault (from the app's AGENT_RUN) wins — the CLI falls
+      // back to .env's VAULT_PUBKEY.
+      const vault = requestedVault ?? process.env.VAULT_PUBKEY
+      if (!vault) throw new Error('No vault specified — trigger from the app or set VAULT_PUBKEY')
       const context = await buildSwapContext(kit, agent.address, vault, kind, TRADE_AMOUNT)
       log(`run: vault=${context.vaultPda.slice(0, 6)}… nonce=${context.nonce} target=${context.targetMint.slice(0, 6)}… amountIn=${context.amountIn}`)
 
@@ -387,8 +392,8 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
             hardwarePubkeyHex?: string
           }
           if (event.type === 'AGENT_RUN' && event.vault && event.tokenKind) {
-            log(`relay: AGENT_RUN ${event.tokenKind}`)
-            void runOnce(event.tokenKind)
+            log(`relay: AGENT_RUN ${event.tokenKind} vault=${event.vault.slice(0, 8)}…`)
+            void runOnce(event.tokenKind, event.vault)
           } else if (event.type === 'COSIGN_SIGNED' && event.id && event.secp256r1SigHex && event.hardwarePubkeyHex) {
             log(`relay: COSIGN_SIGNED ${event.id.slice(0, 8)}… — executing hardware co-sign`)
             void executeCoSigned(event.id, event.secp256r1SigHex, event.hardwarePubkeyHex)
