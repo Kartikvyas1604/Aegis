@@ -20,7 +20,9 @@
           "skipOnboarding": true
         }
       ],
-      "expo-router"
+      "expo-router",
+      "./plugins/withAegisWidget.js",
+      "./plugins/withShareSheet.js"
     ],
     "ios": {
       "bundleIdentifier": "com.anonymous.aegis"

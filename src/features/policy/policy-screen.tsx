@@ -1,8 +1,8 @@
 import Slider from '@react-native-community/slider'
 import { Save, Share2, ShieldCheck } from 'lucide-react-native'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useLocalSearchParams } from 'expo-router'
 import { Switch, ScrollView, Text, TextInput, View } from 'react-native'
-import { useMutation } from '@tanstack/react-query'
 import { useCSSVariable } from 'uniwind'
 import { TokenIntelCard } from './token-intel-card'
 import { isValidMint, useTokenRisk } from './use-token-risk'
@@ -41,10 +41,17 @@ export function PolicyScreen() {
   const successColor = cssColorToRgba(String(useCSSVariable('--color-success') ?? ''))
   const cardColor = cssColorToRgba(String(useCSSVariable('--color-card') ?? ''))
 
+  // Share-sheet deep link (aegis://policy?mint=CA from shared text).
+  const params = useLocalSearchParams<{ mint?: string }>()
+  const deepLinkMint = typeof params.mint === 'string' && isValidMint(params.mint) ? params.mint : null
+
   // Scanner — paste a CA, validate base58, fetch live CoinGecko data.
+  // The Share-Sheet deep link seeds the scanner: derive the effective scan
+  // from the URL param during render (no cascading effect).
+  const [manualMint, setManualMint] = useState<string | null>(null)
   const [input, setInput] = useState('')
-  const [scannedMint, setScannedMint] = useState<string | null>(null)
   const [inputError, setInputError] = useState<string | null>(null)
+  const scannedMint = manualMint ?? deepLinkMint
   const risk = useTokenRisk(scannedMint)
 
   // Real onchain vault state → saved-policy baseline.
@@ -60,37 +67,38 @@ export function PolicyScreen() {
       }
     : DEFAULT_BASELINE
 
-  // Policy draft synced from the onchain baseline (and re-synced after saves).
-  const [maxAutonomousUsd, setMaxAutonomousUsd] = useState<number | null>(null)
-  const [minPoolLiquidityUsd, setMinPoolLiquidityUsd] = useState<number | null>(null)
-  const [maxTop10HolderPct, setMaxTop10HolderPct] = useState<number | null>(null)
-  const [blockMintable, setBlockMintable] = useState<boolean | null>(null)
-  const [blockFreezable, setBlockFreezable] = useState<boolean | null>(null)
+  // Policy draft — single state object; a new onchain baseline RESETS the
+  // draft via the keyed-reset pattern (vaultSnapshotId changes after a save
+  // or fresh fetch, and the component remounts the draft from it — no
+  // setState-in-effect).
+  const [draftOverride, setDraftOverride] = useState<null | Partial<{
+    maxAutonomousUsd: number
+    minPoolLiquidityUsd: number
+    maxTop10HolderPct: number
+    blockMintable: boolean
+    blockFreezable: boolean
+  }>>(null)
 
-  // Sync draft = onchain baseline whenever the snapshot (re)loads.
-  useEffect(() => {
-    if (!vault?.exists) return
-    setMaxAutonomousUsd(e6ToUsd(vault.maxAutonomousUsdPerHourE6))
-    setMinPoolLiquidityUsd(e6ToUsd(vault.minPoolLiquidityUsdE6))
-    setMaxTop10HolderPct(bpsToPct(vault.maxTop10HolderBps))
-    setBlockMintable(vault.blockMintable)
-    setBlockFreezable(vault.blockFreezable)
-  }, [vault?.exists, vault?.maxAutonomousUsdPerHourE6, vault?.minPoolLiquidityUsdE6, vault?.maxTop10HolderBps, vault?.blockMintable, vault?.blockFreezable])
-
-  const draft = {
-    maxAutonomousUsd: maxAutonomousUsd ?? savedBaseline.maxAutonomousUsd,
-    minPoolLiquidityUsd: minPoolLiquidityUsd ?? savedBaseline.minPoolLiquidityUsd,
-    maxTop10HolderPct: maxTop10HolderPct ?? savedBaseline.maxTop10HolderPct,
-    blockMintable: blockMintable ?? savedBaseline.blockMintable,
-    blockFreezable: blockFreezable ?? savedBaseline.blockFreezable,
+  // Changing the baseline throws away the stale override (the draft re-arms
+  // from the fresh onchain values) — derived, no effect needed.
+  const vaultSnapshotId = vault?.exists
+    ? `${vault.maxAutonomousUsdPerHourE6}:${vault.minPoolLiquidityUsdE6}:${vault.maxTop10HolderBps}:${vault.blockMintable}:${vault.blockFreezable}`
+    : 'default'
+  const [lastSnapshotId, setLastSnapshotId] = useState(vaultSnapshotId)
+  if (lastSnapshotId !== vaultSnapshotId) {
+    setLastSnapshotId(vaultSnapshotId)
+    setDraftOverride(null)
   }
 
-  const dirty =
-    draft.maxAutonomousUsd !== savedBaseline.maxAutonomousUsd ||
-    draft.minPoolLiquidityUsd !== savedBaseline.minPoolLiquidityUsd ||
-    draft.maxTop10HolderPct !== savedBaseline.maxTop10HolderPct ||
-    draft.blockMintable !== savedBaseline.blockMintable ||
-    draft.blockFreezable !== savedBaseline.blockFreezable
+  const draft = {
+    maxAutonomousUsd: draftOverride?.maxAutonomousUsd ?? savedBaseline.maxAutonomousUsd,
+    minPoolLiquidityUsd: draftOverride?.minPoolLiquidityUsd ?? savedBaseline.minPoolLiquidityUsd,
+    maxTop10HolderPct: draftOverride?.maxTop10HolderPct ?? savedBaseline.maxTop10HolderPct,
+    blockMintable: draftOverride?.blockMintable ?? savedBaseline.blockMintable,
+    blockFreezable: draftOverride?.blockFreezable ?? savedBaseline.blockFreezable,
+  }
+
+  const dirty = draftOverride != null
 
   // Real onchain save via set_policy (owner-signed, MWA). The vault must
   // exist first — the screen surfaces that honestly when it doesn't.
@@ -114,7 +122,7 @@ export function PolicyScreen() {
       return
     }
     setInputError(null)
-    setScannedMint(value)
+    setManualMint(value)
   }
 
   return (
@@ -185,7 +193,7 @@ export function PolicyScreen() {
               min={0}
               max={500}
               step={5}
-              onChange={(v: number) => setMaxAutonomousUsd(v)}
+              onChange={(v: number) => setDraftOverride((d) => ({ ...(d ?? {}), maxAutonomousUsd: v }))}
             />
             <PolicySliderRow
               label="Min pool liquidity"
@@ -194,7 +202,7 @@ export function PolicyScreen() {
               min={0}
               max={100_000}
               step={1_000}
-              onChange={(v: number) => setMinPoolLiquidityUsd(v)}
+              onChange={(v: number) => setDraftOverride((d) => ({ ...(d ?? {}), minPoolLiquidityUsd: v }))}
             />
             <PolicySliderRow
               label="Max top-10 holders"
@@ -203,7 +211,7 @@ export function PolicyScreen() {
               min={5}
               max={100}
               step={5}
-              onChange={(v: number) => setMaxTop10HolderPct(v)}
+              onChange={(v: number) => setDraftOverride((d) => ({ ...(d ?? {}), maxTop10HolderPct: v }))}
             />
 
             <View className="mt-2 gap-2">
@@ -211,7 +219,7 @@ export function PolicyScreen() {
                 label="Block mintable tokens"
                 description="Mint authority still active — supply can be printed"
                 value={draft.blockMintable}
-                onChange={(v: boolean) => setBlockMintable(v)}
+                onChange={(v: boolean) => setDraftOverride((d) => ({ ...(d ?? {}), blockMintable: v }))}
                 trackColor={{ false: trackColor, true: successColor }}
                 thumbColor={cardColor}
               />
@@ -219,7 +227,7 @@ export function PolicyScreen() {
                 label="Block freezable tokens"
                 description="Freeze authority still active — funds can be frozen"
                 value={draft.blockFreezable}
-                onChange={(v: boolean) => setBlockFreezable(v)}
+                onChange={(v: boolean) => setDraftOverride((d) => ({ ...(d ?? {}), blockFreezable: v }))}
                 trackColor={{ false: trackColor, true: successColor }}
                 thumbColor={cardColor}
               />
