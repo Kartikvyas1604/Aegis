@@ -112,7 +112,6 @@ export function PolicyScreen() {
   const [swapPhase, setSwapPhase] = useState<'idle' | 'signing' | 'sending' | 'settled'>('idle')
   const [swapError, setSwapError] = useState<Error | null>(null)
   const [swapSig, setSwapSig] = useState<string | null>(null)
-  const canGuardedSwap = wallet.address != null && vault?.exists && scannedMint != null && risk.report != null
 
   async function guardedSwap() {
     if (!wallet.address || !scannedMint) return
