@@ -1,0 +1,6 @@
+[
+    {
+        "merged": "expo.modules.secp256r1-release-31:/xml/rn_dev_preferences.xml",
+        "source": "expo.modules.secp256r1-react-android-0.88.2-release-17:/xml/rn_dev_preferences.xml"
+    }
+]

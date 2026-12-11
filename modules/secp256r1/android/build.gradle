@@ -1,5 +1,5 @@
-group = "expo.modules.secp256r1"
-version = "1.0.0"
+group = 'expo.modules.secp256r1'
+version = '1.0.0'
 
 def expoModulesCorePlugin = file("../../../node_modules/expo-modules-core/gradle.plugin")
 if (expoModulesCorePlugin.exists()) {
@@ -7,15 +7,7 @@ if (expoModulesCorePlugin.exists()) {
   expoModulesCorePlugin.configureReactNative(project)
 }
 
-def useExpoModulesCore() {
-  return !hasProperty("excludeExpoModulesCore")
-}
-
-if (useExpoModulesCore()) {
-  if (!excludeExpoModulesCore) {
-    // expo-modules-core dependency
-  }
-}
+apply plugin: 'com.android.library'
 
 android {
   namespace "expo.modules.secp256r1"
@@ -45,6 +37,5 @@ dependencies {
   implementation project(":expo-modules-core")
   implementation "androidx.biometric:biometric:1.1.0"
   implementation "androidx.core:core-ktx:1.13.1"
-  implementation "androidx.appcompat:appcompat:1.7.0"
   implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:${safeExtGet('kotlinVersion', '2.1.20')}"
 }

@@ -278,7 +278,11 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
             .filter(Boolean)
             .join('\n')
           if (/0x1780|HardwareBiometricRequired|0x1783|0x1784|0x1785|0x1786|0x1787|0x1781|0x1782|HardwareBiometric|HolderConcentration|MintableToken|FreezableToken|HoneypotBlocked|OverAutonomousUsdCap|OverHardCap|InsufficientPoolLiquidity/.test(message)) {
-            return { blocked: message }
+            // Land the blocked attempt for REAL (skipPreflight) so the phone's
+            // co-sign modal carries a clickable Explorer proof of the block
+            // instead of a placeholder.
+            const failedSig = await landFailedTx(kit, tx as never).catch(() => null)
+            return { blocked: message, failedTxSig: failedSig }
           }
           throw error
         }

@@ -1,0 +1,6 @@
+[
+    {
+        "merged": "expo.modules.secp256r1-release-31:/drawable-xxxhdpi-v23/fingerprint_dialog_error.png",
+        "source": "expo.modules.secp256r1-biometric-1.1.0-9:/drawable-xxxhdpi-v23/fingerprint_dialog_error.png"
+    }
+]
