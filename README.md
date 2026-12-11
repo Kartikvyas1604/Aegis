@@ -13,7 +13,7 @@ Non-custodial, hardware-enclave (`secp256r1`) **transaction firewall** for Solan
 | Step | Action |
 |---|---|
 | 1 | **Start the judge flow**: `make judge` — boots `aegis-proxy` (live CoinGecko), the agent relay worker, and forwards device `localhost:8080` to the host (`adb reverse`) |
-| 2 | **Install the APK** (GitHub Releases) on a Seeker or Android emulator with Fake Wallet — connect, onboard, deploy the vault on devnet (the app links the faucet when a wallet has no SOL) |
+| 2 | **Install the APK**: `adb install releases/aegis-v1.0.0-release.apk` (checked into the repo at `releases/`, built by `android/gradlew assembleRelease`) on a Seeker or Android emulator with Fake Wallet — connect, onboard, deploy the vault on devnet (the app links the faucet when a wallet has no SOL) |
 | 3 | **Trigger from the app**: Policy → paste a CA → *Guarded swap (hardware chip)*, or Activity → *Trigger Live Agent Trade (Risky)* → the firewall blocks it → the co-sign modal slides up → fingerprint → executed. Every event shows a clickable Explorer proof |
 | 4 | **CLI demo loop (optional)**: `pnpm --filter aegis-agent exec tsx scripts/full-loop-demo.ts` — the full bot-blocked → phone-wakes-up → fingerprint-approves → settles loop with Explorer links |
 
