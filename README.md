@@ -17,7 +17,10 @@ Non-custodial, hardware-enclave (`secp256r1`) **transaction firewall** for Solan
 | 3 | **Trigger from the app**: Policy → paste a CA → *Guarded swap (hardware chip)*, or Activity → *Trigger Live Agent Trade (Risky)* → the firewall blocks it → the co-sign modal slides up → fingerprint → executed. Every event shows a clickable Explorer proof |
 | 4 | **CLI demo loop (optional)**: `pnpm --filter aegis-agent exec tsx scripts/full-loop-demo.ts` — the full bot-blocked → phone-wakes-up → fingerprint-approves → settles loop with Explorer links |
 
-Emulator networking: the APK points `EXPO_PUBLIC_PROXY_URL` at `http://10.0.2.2:8080` — the Android emulator's alias for the host's loopback, so `make judge` on the host is all a judge needs. On a **physical Seeker**, set `EXPO_PUBLIC_PROXY_URL` to the host's LAN IP and rebuild (one line in `.env`).
+Networking — three paths, in order: the app probes `/health` on each candidate at runtime and uses the first responder, so the same build works everywhere:
+1. **Public tunnel** (`EXPO_PUBLIC_PROXY_URL` = a `trycloudflare.com` URL via `make tunnel`): reachable from cellular, any Wi-Fi, anywhere — no adb, no LAN. Used for the shipped APK.
+2. **Emulator**: `http://10.0.2.2:8080` (host loopback alias).
+3. **USB/Wi-Fi device**: `http://localhost:8080` + `adb reverse`, or the host LAN IP (`EXPO_PUBLIC_PROXY_LAN_URL`).
 
 **Live devnet state (pre-deployed for judges):**
 

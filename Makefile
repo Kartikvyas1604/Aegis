@@ -84,3 +84,15 @@ judge:
 	@echo "==> forwarding device localhost:8080 -> host:8080 (emulator)"
 	@adb reverse tcp:8080 tcp:8080 || echo "  (adb not found — start the emulator first)"
 	@echo "✅ judge flow ready — open AEGIS on the device/emulator"
+
+.PHONY: tunnel
+
+## Public HTTPS tunnel for aegis-proxy (Cloudflare quick tunnel — no account).
+## The URL is printed; put it in .env as EXPO_PUBLIC_PROXY_URL and rebuild.
+tunnel:
+	@echo "==> starting a public Cloudflare tunnel to localhost:8080"
+	@pkill -f "cloudflared tunnel" 2>/dev/null; sleep 1
+	@cloudflared tunnel --url http://localhost:8080 2>&1 | while read line; do \
+	  echo "$$line" | grep -oE "https://[a-z0-9-]+\.trycloudflare\.com" && break; \
+	  echo "$$line" | grep -qE "Registered|connected" && echo "$$line" | head -1; \
+	done
