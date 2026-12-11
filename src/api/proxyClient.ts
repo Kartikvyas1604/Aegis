@@ -33,6 +33,62 @@ export class ProxyNotConfiguredError extends Error {
 
 const DEFAULT_TIMEOUT_MS = 10_000
 
+/**
+ * Proxy discovery — connectivity is ENVIRONMENT-DEPENDENT:
+ *   - emulator: 10.0.2.2 = host loopback (always works, no adb needed)
+ *   - device + `adb reverse`: localhost:8080 (reverses drop on reconnect!)
+ *   - device on the same Wi-Fi: the host's LAN IP (no adb at all)
+ *
+ * The client probes each candidate (fast /health, 2s timeout) and caches the
+ * first responder in memory. A cached winner is re-validated lazily; if it
+ * goes dark the probe re-runs. Honest failure: all candidates down → the
+ * caller's error state (never fake data).
+ */
+let resolvedBaseUrl: string | null = null
+
+function proxyCandidates(): string[] {
+  const candidates: string[] = []
+  const primary = getExpoPublicEnvVariable('EXPO_PUBLIC_PROXY_URL')
+  if (primary) candidates.push(primary)
+  const lan = getExpoPublicEnvVariable('EXPO_PUBLIC_PROXY_LAN_URL')
+  if (lan) candidates.push(lan)
+  // The emulator alias ALWAYS works from an emulator — try it last as a
+  // universal fallback even when unset.
+  candidates.push('http://10.0.2.2:8080')
+  return candidates
+    .filter((c, i, arr) => c.length > 0 && arr.indexOf(c) === i)
+    .map((c) => c.replace(/\/$/, ''))
+}
+
+async function probe(baseUrl: string): Promise<boolean> {
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 2_000)
+    const response = await fetch(`${baseUrl}/health`, { signal: controller.signal })
+    clearTimeout(timer)
+    const body = (await response.json()) as { ok?: boolean }
+    return response.ok && body.ok === true
+  } catch {
+    return false
+  }
+}
+
+/** Resolves the live proxy base URL — probes candidates, caches the winner. */
+export async function resolveProxyBaseUrl(): Promise<string> {
+  if (resolvedBaseUrl) {
+    if (await probe(resolvedBaseUrl)) return resolvedBaseUrl
+    resolvedBaseUrl = null // cached winner went dark — re-probe
+  }
+  for (const candidate of proxyCandidates()) {
+    if (await probe(candidate)) {
+      resolvedBaseUrl = candidate
+      return candidate
+    }
+  }
+  throw new ProxyNotConfiguredError()
+}
+
+/** Synchronous view of the resolved base URL (null before discovery). */
 export function proxyBaseUrl(): string {
   const url = getExpoPublicEnvVariable('EXPO_PUBLIC_PROXY_URL')
   if (!url || url.length === 0) throw new ProxyNotConfiguredError()
@@ -40,17 +96,29 @@ export function proxyBaseUrl(): string {
 }
 
 async function request<T>(path: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
-  let url: string
-  try {
-    url = `${proxyBaseUrl()}${path}`
-  } catch (error) {
-    throw error instanceof ProxyNotConfiguredError ? error : error
-  }
+  // Resolve the live base URL: the env primary when reachable, else probe the
+  // candidates (LAN IP, emulator alias). This is what makes the SAME build
+  // work on an emulator, a USB device with adb reverse, and a Wi-Fi device.
+  const base = await (async () => {
+    const primary = (() => {
+      try {
+        return proxyBaseUrl()
+      } catch (error) {
+        if (error instanceof ProxyNotConfiguredError) return null
+        throw error
+      }
+    })()
+    if (primary && (resolvedBaseUrl === primary ? await probe(primary) : await probe(primary))) {
+      resolvedBaseUrl = primary
+      return primary
+    }
+    return resolveProxyBaseUrl()
+  })()
   const { timeoutMs = DEFAULT_TIMEOUT_MS, ...rest } = init
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetch(url, { ...rest, signal: controller.signal })
+    const response = await fetch(`${base}${path}`, { ...rest, signal: controller.signal })
     if (!response.ok) {
       let code = 'PROXY_ERROR'
       let message = `Proxy returned ${response.status}`
@@ -168,15 +236,18 @@ export class ProxySocket {
 
   open() {
     if (!this.vaultPubkey || this.ws) return
-    let url: string
-    try {
-      url = `${proxyBaseUrl().replace(/^http/, 'ws')}/ws?vault=${encodeURIComponent(this.vaultPubkey)}`
-    } catch {
-      return // Proxy not configured — surface via data-fetch errors instead.
-    }
-    this.closedByUser = false
-    const ws = new WebSocket(url)
-    this.ws = ws
+    // Async discovery first — the WS needs the reachable base (probe-backed).
+    void (async () => {
+      let base: string
+      try {
+        base = await resolveProxyBaseUrl()
+      } catch {
+        return // Proxy not configured — surface via data-fetch errors instead.
+      }
+      if (this.closedByUser || this.ws || this.vaultPubkey == null) return
+      const url = `${base.replace(/^http/, 'ws')}/ws?vault=${encodeURIComponent(this.vaultPubkey)}`
+      const ws = new WebSocket(url)
+      this.ws = ws
     ws.onmessage = (message) => {
       try {
         const event = JSON.parse(String(message.data)) as ProxySocketEvent
@@ -192,6 +263,7 @@ export class ProxySocket {
     ws.onerror = () => {
       ws.close()
     }
+    })
   }
 
   private scheduleReconnect() {
