@@ -24,11 +24,6 @@
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
       <intent-filter>
-        <action android:name="android.intent.action.SEND"/>
-        <category android:name="android.intent.category.DEFAULT"/>
-        <data android:mimeType="text/plain"/>
-      </intent-filter>
-      <intent-filter>
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
@@ -36,12 +31,5 @@
         <data android:scheme="exp+aegis"/>
       </intent-filter>
     </activity>
-    <receiver android:name=".widget.AegisWidgetProvider" android:exported="false" android:label="AEGIS Vault Guard">
-      <intent-filter>
-        <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-        <action android:name="com.anonymous.aegis.widget.REFRESH"/>
-      </intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/aegis_widget_info"/>
-    </receiver>
   </application>
 </manifest>

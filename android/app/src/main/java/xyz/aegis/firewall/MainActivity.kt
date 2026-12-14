@@ -1,7 +1,5 @@
 package xyz.aegis.firewall
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 
@@ -13,23 +11,7 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 import expo.modules.ReactActivityDelegateWrapper
 
 class MainActivity : ReactActivity() {
-  /** Shared text (CA or a social URL) -> aegis://policy?mint=<CA> deep link (spec 5B2). */
-  private val BASE58 = Regex("[1-9A-HJ-NP-Za-km-z]{32,44}")
-
-  private fun handleSharedText(intent: Intent?) {
-    val shared = intent?.getStringExtra(Intent.EXTRA_TEXT) ?: return
-    val match = BASE58.find(shared) ?: return
-    val mint = match.value
-    if (intent.data?.scheme != "aegis") {
-      val deepLink = Uri.parse("aegis://policy?mint=$mint")
-      val view = Intent(Intent.ACTION_VIEW, deepLink).setPackage(packageName)
-      startActivity(view)
-    }
-  }
-
   override fun onCreate(savedInstanceState: Bundle?) {
-    handleSharedText(intent)
-            // original onCreate body continues below
     // Set the theme to AppTheme BEFORE onCreate to support
     // coloring the background, status bar, and navigation bar.
     // This is required for expo-splash-screen.
