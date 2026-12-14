@@ -4,3 +4,8 @@
 overrides:
   react-native-reanimated: 4.7.1
   react-native-worklets: 0.13.0
+
+# pnpm 10+ blocks dependency install scripts by default. Native modules need
+# their postinstall to build bindings — allowlist them explicitly.
+onlyBuiltDependencies:
+  - better-sqlite3

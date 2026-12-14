@@ -52,6 +52,10 @@ function proxyCandidates(): string[] {
   if (primary) candidates.push(primary)
   const lan = getExpoPublicEnvVariable('EXPO_PUBLIC_PROXY_LAN_URL')
   if (lan) candidates.push(lan)
+  // USB device with `adb reverse tcp:8080 tcp:8080`: localhost on the phone
+  // maps to the host. (Reverses drop on device reconnect — re-run adb reverse.)
+  // On an emulator this fails fast (nothing listens there) and is harmless.
+  candidates.push('http://localhost:8080')
   // The emulator alias ALWAYS works from an emulator — try it last as a
   // universal fallback even when unset.
   candidates.push('http://10.0.2.2:8080')

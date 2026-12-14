@@ -4,6 +4,7 @@ import { findAtaAddress } from '../../solana/precompile'
 import { findVaultPda, getQuoteMint } from './vault-addresses'
 import {
   getDepositQuoteInstruction,
+  getFaucetAirdropInstruction,
   getInitializeVaultInstruction,
   getSetPolicyInstruction,
 } from '@project/anchor'
@@ -138,6 +139,39 @@ export function useVaultProgram() {
     onSettled: invalidate,
   })
 
+  /**
+   * Funds the owner's quote ATA from the capped devnet faucet (permissionless,
+   * real AMM instruction — creates the ATA via init_if_needed). This is what
+   * makes the deposit step work for a fresh wallet with no tokens.
+   */
+  const fundDemoTokensMutation = useMutation({
+    mutationFn: async (amountRaw: bigint): Promise<string> => {
+      if (!wallet.address) throw new Error('Wallet not connected')
+      const quoteMint = getQuoteMint()
+      if (!quoteMint) throw new Error('EXPO_PUBLIC_QUOTE_MINT is not set.')
+      const ammProgramId = process.env.EXPO_PUBLIC_AMM_PROGRAM_ID
+      if (!ammProgramId) throw new Error('EXPO_PUBLIC_AMM_PROGRAM_ID is not set.')
+
+      const { getProgramDerivedAddress, getUtf8Encoder } = await import('@solana/kit')
+      const [faucetAuthority] = await getProgramDerivedAddress({
+        programAddress: ammProgramId as never,
+        seeds: [getUtf8Encoder().encode('faucet'), new Uint8Array([0])],
+      })
+      const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
+
+      const airdrop = getFaucetAirdropInstruction({
+        payer: { address: wallet.address } as never,
+        faucetAuthority: faucetAuthority as never,
+        mint: { address: quoteMint.toString(), role: 1 } as never,
+        recipientAta: ownerQuoteAta as never,
+        recipient: wallet.address as never,
+        amount: amountRaw,
+      })
+      return buildAndSend(mobileWallet, wallet.address, [airdrop])
+    },
+    onSettled: invalidate,
+  })
+
   const setPolicyMutation = useMutation({
     mutationFn: async (input: {
       maxAutonomousUsdPerHourE6: bigint
@@ -162,5 +196,5 @@ export function useVaultProgram() {
     onSettled: invalidate,
   })
 
-  return { initializeMutation, depositMutation, setPolicyMutation }
+  return { initializeMutation, depositMutation, setPolicyMutation, fundDemoTokensMutation }
 }

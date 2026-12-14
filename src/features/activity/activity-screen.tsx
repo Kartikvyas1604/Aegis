@@ -12,6 +12,7 @@ import { Attribution } from '../../components/ui/attribution'
 import { haptics } from '../../theme/tokens'
 import { cssColorToRgba } from '../../utils/css-color'
 import { useVaultQuery } from '../vault/use-vault-query'
+import { router } from 'expo-router'
 import { getVaultProgramId } from '../vault/vault-addresses'
 import { useActivity, useAgentTrade } from './use-activity'
 import { cn } from '../../utils/cn'
@@ -121,6 +122,17 @@ export function ActivityScreen() {
                 <Skeleton key={i} className="h-20 rounded-xl" accessibilityLabel="Loading activity" />
               ))}
             </View>
+          ) : !vaultPubkey ? (
+            // Vault not deployed yet for this wallet — the feed is keyed by
+            // the vault PDA, so guide the user to onboarding instead of a
+            // raw error.
+            <EmptyState
+              icon={Bot}
+              title="Deploy your vault to arm the feed"
+              message="Activity is tracked per vault. Run Onboarding → Deploy & fund vault, then every autonomous trade, block and co-sign lands here."
+              actionLabel="Open onboarding"
+              onAction={() => router.push('/onboarding')}
+            />
           ) : activityQuery.isError ? (
             <ErrorState error={activityQuery.error} onRetry={() => void activityQuery.refetch()} />
           ) : (

@@ -1,7 +1,7 @@
 import Slider from '@react-native-community/slider'
 import { Save, Share2, ShieldCheck } from 'lucide-react-native'
 import { useState } from 'react'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { Switch, ScrollView, Text, TextInput, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 import { TokenIntelCard } from './token-intel-card'
@@ -313,23 +313,41 @@ export function PolicyScreen() {
         </View>
       </ScrollView>
 
-      {/* Sticky save CTA — activates only when dirty */}
+      {/* Sticky save CTA — activates only when dirty AND the vault exists */}
       <View className="border-t border-border bg-background px-4 pb-3 pt-2">
-        <Button
-          label={savePolicyMutation.isPending ? 'Saving policy onchain…' : 'Save Policy Onchain'}
-          icon={<Save size={16} color={mutedColor} aria-hidden />}
-          disabled={!dirty || savePolicyMutation.isPending}
-          onPress={() => {
-            void haptics.medium()
-            savePolicyMutation.mutate()
-          }}
-          className="w-full"
-        />
-        {!dirty && !savePolicyMutation.isError ? (
-          <Text className="mt-1.5 text-center text-xs font-body text-muted-foreground">
-            Draft matches the active policy. Touch a control to edit.
-          </Text>
-        ) : null}
+        {vault && !vault.exists ? (
+          <>
+            <Text className="text-center text-xs font-body text-warning">
+              Deploy your vault first (Onboarding → Step 3) — the policy lives on the vault account.
+            </Text>
+            <Button
+              label="Go to onboarding"
+              variant="secondary"
+              className="mt-2 w-full"
+              onPress={() => {
+                router.push('/onboarding')
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <Button
+              label={savePolicyMutation.isPending ? 'Saving policy onchain…' : 'Save Policy Onchain'}
+              icon={<Save size={16} color={mutedColor} aria-hidden />}
+              disabled={!dirty || savePolicyMutation.isPending}
+              onPress={() => {
+                void haptics.medium()
+                savePolicyMutation.mutate()
+              }}
+              className="w-full"
+            />
+            {!dirty && !savePolicyMutation.isError ? (
+              <Text className="mt-1.5 text-center text-xs font-body text-muted-foreground">
+                Draft matches the active policy. Touch a control to edit.
+              </Text>
+            ) : null}
+          </>
+        )}
       </View>
     </View>
   )

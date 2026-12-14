@@ -87,7 +87,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
   const seekerCheck = useSeekerCheck()
   const vaultQuery = useVaultQuery()
   const airdropMutation = useAirdropMutation()
-  const { initializeMutation } = useVaultProgram()
+  const { initializeMutation, depositMutation, fundDemoTokensMutation } = useVaultProgram()
 
   const programConfigured = (() => {
     try {
@@ -138,9 +138,10 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
       await wallet.connect()
       void haptics.notify('success')
       setStep(2)
-    } catch {
+    } catch (error) {
       // Cancellation is a state change, not an error — the button simply
-      // returns to idle. Persisted failures surface via RPC-dependent steps.
+      // returns to idle. Log so failures are visible in the Metro console.
+      console.warn('[aegis] wallet connect failed:', error)
     } finally {
       setConnectBusy(false)
     }
@@ -304,15 +305,26 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
                   flash-atomically verified — one skimmed base unit reverts the whole transaction.
                 </Text>
                 <Button
-                  label={initializeMutation.isPending ? 'Deploying vault…' : 'Deploy & fund vault'}
-                  loading={initializeMutation.isPending}
+                  label={
+                    initializeMutation.isPending || fundDemoTokensMutation.isPending || depositMutation.isPending
+                      ? 'Deploying + funding vault…'
+                      : 'Deploy & fund vault'
+                  }
+                  loading={initializeMutation.isPending || fundDemoTokensMutation.isPending || depositMutation.isPending}
                   className="mt-3 w-full"
                   onPress={() => {
                     void haptics.medium()
                     void (async () => {
                       try {
                         const input = await buildInitializeInput()
+                        // 1. Deploy the vault (PDA + quote ATA).
                         await initializeMutation.mutateAsync(input)
+                        // 2. Fund the owner's quote ATA from the capped
+                        //    devnet faucet (real AMM instruction — a fresh
+                        //    wallet has zero tokens to deposit).
+                        await fundDemoTokensMutation.mutateAsync(100_000_000n)
+                        // 3. Deposit into the vault-owned ATA.
+                        await depositMutation.mutateAsync(10_000_000n)
                       } catch (error) {
                         initializeMutation.reset()
                         // Surface the real error through the mutation's error state.
@@ -323,10 +335,19 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
                     })
                   }}
                 />
-                {initializeMutation.isError ? (
+                {initializeMutation.isError || fundDemoTokensMutation.isError || depositMutation.isError ? (
                   <ErrorState
-                    error={initializeMutation.error}
-                    onRetry={() => initializeMutation.mutate()}
+                    error={initializeMutation.error ?? fundDemoTokensMutation.error ?? depositMutation.error}
+                    onRetry={() => {
+                      void (async () => {
+                        try {
+                          if (fundDemoTokensMutation.isError) await fundDemoTokensMutation.mutateAsync(100_000_000n)
+                          if (depositMutation.isError) await depositMutation.mutateAsync(10_000_000n)
+                        } catch (error) {
+                          throw error instanceof Error ? error : new Error(String(error))
+                        }
+                      })().catch(() => undefined)
+                    }}
                     className="mt-3"
                   />
                 ) : null}
