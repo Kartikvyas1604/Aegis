@@ -1,3 +1,6 @@
+packages:
+  - aegis-proxy
+  - aegis-agent
 # pnpm 10 and later no longer read the `pnpm` field from package.json, so the
 # overrides that npm, bun, and yarn take from `overrides`/`resolutions` there
 # have to be repeated here. Keep the three lists in step.
@@ -7,5 +10,8 @@ overrides:
 
 # pnpm 10+ blocks dependency install scripts by default. Native modules need
 # their postinstall to build bindings — allowlist them explicitly.
-onlyBuiltDependencies:
-  - better-sqlite3
+allowBuilds:
+  '@firebase/util': true
+  better-sqlite3: true
+  esbuild: true
+  protobufjs: true
