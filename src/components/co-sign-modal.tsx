@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { base58Decode } from '../utils/bytes'
 import { RiskBadge } from './risk-badge'
+import { Attribution } from './ui/attribution'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { FormattedNumber } from './ui/formatted-number'
@@ -45,6 +46,12 @@ export interface CoSignModalProps {
   onApprove: () => void
   onReject: () => void
   onDismiss: () => void
+  /** Optional vault cap snapshot to surface exact cap-exceeded reason. */
+  vaultCaps?: {
+    hardCapQuotePerHour: bigint
+    spentInWindowQuote: bigint
+    maxAutonomousUsdPerHourE6: bigint
+  }
   /** Optional override; defaults to the cluster-aware Explorer URL. */
   explorerBase?: string
 }
@@ -63,6 +70,7 @@ export function CoSignModal({
   onApprove,
   onReject,
   onDismiss,
+  vaultCaps,
   explorerBase,
 }: CoSignModalProps) {
   const { getExplorerUrl } = useNetwork()
@@ -135,8 +143,20 @@ export function CoSignModal({
     if (challenge.riskReport.poolLiquidityUsd < 10_000) {
       parts.push(`Liquidity $${Math.round(challenge.riskReport.poolLiquidityUsd)}`)
     }
-    return parts.length > 0 ? parts.join(' · ') : 'Policy Threshold Exceeded'
-  }, [flags, challenge.riskReport])
+    if (vaultCaps) {
+      try {
+        const amt = BigInt(challenge.amountInRaw)
+        if (vaultCaps.spentInWindowQuote + amt > vaultCaps.hardCapQuotePerHour) {
+          parts.push('Hourly Hard Cap Exceeded')
+        } else if (challenge.estimatedUsd > Number(vaultCaps.maxAutonomousUsdPerHourE6) / 1e6) {
+          parts.push('Over Autonomous USD Cap')
+        }
+      } catch {
+        // Ignore malformed raw string
+      }
+    }
+    return parts.length > 0 ? parts.join(' · ') : 'Hard Cap or Policy Threshold Exceeded'
+  }, [flags, challenge.riskReport, challenge.amountInRaw, challenge.estimatedUsd, vaultCaps])
 
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={onDismiss}>
@@ -230,7 +250,7 @@ export function CoSignModal({
                 />
                 <Badge severity="warning" label={`Liquidity $${Math.round(challenge.riskReport.poolLiquidityUsd)}`} />
               </View>
-              <Text className="mt-2 text-xs font-body text-muted-foreground">Data powered by CoinGecko API</Text>
+              <Attribution className="mt-1 pb-0" />
             </View>
 
             {/* (4) Live Countdown Progress Bar */}

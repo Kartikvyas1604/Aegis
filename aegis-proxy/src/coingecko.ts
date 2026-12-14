@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const PRO_BASE = 'https://pro-api.coingecko.com/api/v3'
 const PUBLIC_BASE = 'https://api.coingecko.com/api/v3'
-const PRO_WS_DEFAULT = 'wss://stream.coingecko.com/api/v3/onchain'
+const PRO_WS_DEFAULT = 'wss://stream.coingecko.com/v1'
 
 export class CoingeckoUnavailableError extends Error {
   readonly status: number
@@ -244,17 +244,19 @@ export class CoingeckoStream {
   private closedByUser = false
   private readonly url: string
   private readonly apiKey: string | undefined
+  private readonly tokens: string[]
 
   constructor(
     private readonly onPrice: (mint: string, priceUsd: number) => void,
-    config: { wsUrl?: string; apiKey?: string } = {},
+    config: { wsUrl?: string; apiKey?: string; tokens?: string[] } = {},
   ) {
     this.url = config.wsUrl ?? PRO_WS_DEFAULT
     this.apiKey = config.apiKey
+    this.tokens = config.tokens ?? []
   }
 
   start(): void {
-    if (this.socket) return
+    if (this.socket || !this.apiKey) return
     this.closedByUser = false
     this.connect()
   }
@@ -277,18 +279,42 @@ export class CoingeckoStream {
     } catch {
       return
     }
-    // Auth: the onchain stream accepts the API key as a query param —
-    // no key = idle stream (surfaced honestly at boot).
+    // Auth: CoinGecko Pro WebSocket accepts x_cg_pro_api_key query param.
     let url = this.url
-    if (this.apiKey && !url.includes('api_key=')) {
-      url += (url.includes('?') ? '&' : '?') + `api_key=${encodeURIComponent(this.apiKey)}`
+    if (this.apiKey && !url.includes('x_cg_pro_api_key=')) {
+      url += (url.includes('?') ? '&' : '?') + `x_cg_pro_api_key=${encodeURIComponent(this.apiKey)}`
     }
     const ws = new WebSocketImpl(url)
     this.socket = ws
+    const channelId = JSON.stringify({ channel: 'OnchainSimpleTokenPrice' })
+    ws.on('open', () => {
+      this.backoffMs = 1_000
+      ws.send(JSON.stringify({ command: 'subscribe', identifier: channelId }))
+      if (this.tokens.length > 0) {
+        ws.send(
+          JSON.stringify({
+            command: 'message',
+            identifier: channelId,
+            data: JSON.stringify({
+              'network_id:token_addresses': this.tokens.map((mint) => `solana:${mint}`),
+              action: 'set_tokens',
+            }),
+          }),
+        )
+      }
+    })
     ws.on('message', (raw) => {
       try {
-        const event = JSON.parse(String(raw)) as { type?: string; data?: { address?: string; price_usd?: number } }
-        if (event.type === 'price' && event.data?.address && typeof event.data.price_usd === 'number') {
+        const event = JSON.parse(String(raw)) as {
+          type?: string
+          ta?: string
+          p?: number | string
+          data?: { address?: string; price_usd?: number }
+        }
+        if (event.ta && event.p != null) {
+          const priceUsd = Number(event.p)
+          if (Number.isFinite(priceUsd)) this.onPrice(event.ta, priceUsd)
+        } else if (event.type === 'price' && event.data?.address && typeof event.data.price_usd === 'number') {
           this.onPrice(event.data.address, event.data.price_usd)
         }
       } catch {

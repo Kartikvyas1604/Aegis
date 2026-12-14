@@ -30,11 +30,21 @@ export function CoSignHost() {
 
   if (!challenge) return null
 
+  const vault = vaultQuery.data
   return (
     <CoSignModal
       challenge={challenge}
       approvePhase={approvePhase}
       approveError={approveError}
+      vaultCaps={
+        vault?.exists
+          ? {
+              hardCapQuotePerHour: vault.hardCapQuotePerHour,
+              spentInWindowQuote: vault.spentInWindowQuote,
+              maxAutonomousUsdPerHourE6: vault.maxAutonomousUsdPerHourE6,
+            }
+          : undefined
+      }
       onApprove={() => void approve()}
       onReject={() => void reject()}
       onDismiss={dismiss}

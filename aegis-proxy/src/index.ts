@@ -82,8 +82,19 @@ createRoutes(app, { cg, riskEngine, relay, solana, rateLimiter })
 
 // Live CoinGecko price stream → relayed to connected app clients. Without
 // stream credentials this stays idle and says so — it never fakes ticks.
+const monitoredTokens = [
+  'So11111111111111111111111111111111111111112',
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm',
+  'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
+  'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
+  readEnv('MAINNET_RISKY_PROXY_MINT'),
+  readEnv('MAINNET_SAFE_TARGET_PROXY_MINT'),
+].filter((v): v is string => Boolean(v))
+
 const stream = new CoingeckoStream((mint, priceUsd) => relay.priceUpdate(mint, priceUsd), {
   apiKey: readEnv('COINGECKO_API_KEY'),
+  tokens: [...new Set(monitoredTokens)],
 })
 stream.start()
 
