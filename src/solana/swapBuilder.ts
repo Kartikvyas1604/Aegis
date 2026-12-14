@@ -275,12 +275,6 @@ export function base58ToBytes(value: string): Uint8Array {
   return new Uint8Array(bytes.reverse())
 }
 
-function base64ToBytes(value: string): Uint8Array {
-  return new Uint8Array(
-    Buffer.from(value.replace(/-/g, '+').replace(/_/g, '/'), 'base64'),
-  )
-}
-
 function hexToBytes(hex: string): Uint8Array {
   return new Uint8Array(
     (hex.match(/.{1,2}/g) ?? []).map((byte) => parseInt(byte, 16)),
