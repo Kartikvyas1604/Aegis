@@ -43,7 +43,6 @@ export function PolicyScreen() {
   const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
   const paperColor = cssColorToRgba(String(useCSSVariable('--color-foreground') ?? ''))
   const ctaLabelColor = cssColorToRgba(String(useCSSVariable('--color-primary-foreground') ?? ''))
-  const cardColor = cssColorToRgba(String(useCSSVariable('--color-card') ?? ''))
 
   // Share-sheet deep link (aegis://policy?mint=CA from shared text).
   const params = useLocalSearchParams<{ mint?: string }>()

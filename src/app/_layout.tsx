@@ -11,8 +11,7 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context'
-import { AppIdentity, createSolanaDevnet, createSolanaLocalnet, MobileWalletProvider } from '../solana/mwa'
-import { appIdentityUri } from '../solana/mwa'
+import { AppIdentity, appIdentityUri, createSolanaDevnet, createSolanaLocalnet, MobileWalletProvider } from '../solana/mwa'
 import { CoSignHost } from '../components/cosign-host'
 import { NetworkProvider } from '../features/network/network-provider'
 

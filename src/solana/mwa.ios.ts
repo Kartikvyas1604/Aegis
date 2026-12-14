@@ -36,8 +36,11 @@ export function MobileWalletProvider({ children }: { cluster?: unknown; identity
   return children
 }
 
-export function useMobileWallet(..._args: Parameters<UseMobileWallet>): ReturnType<UseMobileWallet> {
-  // Sync-contract APIs throw synchronously; async-contract APIs reject —
+/** App identity URI for MWA verification — derived from the proxy URL, same
+ * as the Android contract (pure JS, safe on iOS). */
+export const appIdentityUri = process.env.EXPO_PUBLIC_PROXY_URL
+
+export function useMobileWallet(..._args: Parameters<UseMobileWallet>): ReturnType<UseMobileWallet> {  // Sync-contract APIs throw synchronously; async-contract APIs reject —
   // callers `.catch()` them, so a sync throw here would escape as an uncaught
   // error inside press handlers.
   const unavailable = (): never => {
