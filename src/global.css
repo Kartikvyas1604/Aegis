@@ -2,96 +2,98 @@
 @import 'uniwind';
 
 /*
- * AEGIS brand — Ember Slate palette (user-specified seeds, hex, WCAG AA verified)
- * Seeds: #222831 (ink) · #393E46 (slate) · #FD7014 (ember) · #EEEEEE (paper)
- * Vibe: security console — dark slate surfaces, one disciplined ember accent.
- * Dark body contrast 12.8:1 · muted 6.8:1 · primary/bg 5.3:1
- * Light body contrast 12.8:1 · muted 7.0:1 · primary/bg 5.3:1 (as text: ≥4.5)
+ * AEGIS brand — Void Violet (user-specified seeds, hex, WCAG AA verified)
+ * Seeds: #000000 (void canvas) · #3E065F (deep) · #700B97 (mid) · #8E05C2 (bright)
+ * Vibe: premium consumer wallet-security — Phantom-style restraint, violet spent
+ * only on intent. Dark is the hero mode; light derives from the same family.
+ * Dark body contrast 19.0:1 · muted 6.9:1 · accent 5.3:1 · CTA label 7.1:1
+ * Light body contrast 16.8:1 · muted 6.5:1 · accent 7.9:1 · CTA label 7.1:1
  * Source of truth for every color in the app (see brand.md).
  */
 @layer theme {
   :root {
     @variant dark {
-      /* surfaces */
-      --color-background: #222831;
-      --color-card: #393e46;
-      --color-popover: #454a51;
-      --color-muted: #2e333c;
-      --color-secondary: #434144;
-      --color-accent: #514440;
-      --color-input: #2e333c;
-      --color-border: #3f444b;
+      /* surfaces — elevation is felt, not saturated */
+      --color-background: #000000;
+      --color-card: #0A010F;
+      --color-popover: #0E0115;
+      --color-muted: #06010A;
+      --color-secondary: #120218;
+      --color-accent: #17011F;
+      --color-input: #07010B;
+      --color-border: #363636;
 
       /* text */
-      --color-foreground: #eeeeee;
-      --color-card-foreground: #eeeeee;
-      --color-popover-foreground: #eeeeee;
-      --color-secondary-foreground: #eeeeee;
-      --color-muted-foreground: #a8b0bb;
-      --color-accent-foreground: #eeeeee;
+      --color-foreground: #F5F2FA;
+      --color-card-foreground: #F5F2FA;
+      --color-popover-foreground: #F5F2FA;
+      --color-secondary-foreground: #F5F2FA;
+      --color-muted-foreground: #9B8FAD;
+      --color-accent-foreground: #F5F2FA;
 
       /* brand + states */
-      --color-primary: #fd7014;
-      --color-primary-foreground: #222831;
-      --color-ring: #fd7014;
-      --color-success: #3dd47f;
-      --color-warning: #f5b23f;
-      --color-danger: #ff6b6b;
-      --color-destructive: #d93843;
-      --color-destructive-foreground: #ffffff;
+      --color-primary: #A855F7;
+      --color-primary-foreground: #0D0013;
+      --color-primary-strong: #8E05C2;
+      --color-ring: #A855F7;
+      --color-success: #4ADE80;
+      --color-warning: #FBBF24;
+      --color-danger: #F87171;
+      --color-destructive: #DC2626;
+      --color-destructive-foreground: #FFFFFF;
 
       /* gradient stops (RN renders these via expo-linear-gradient) */
-      --color-glow: #342e2f;
-      --color-accent-b: #ff8c29;
+      --color-glow: #1C032B;
+      --color-accent-b: #C084FC;
 
       /* hardware secp256r1 signature events (spec v2.1 §5A) */
-      --color-hardware: #a78bfa;
+      --color-hardware: #C084FC;
     }
 
     @variant light {
       /* surfaces */
-      --color-background: #eeeeee;
-      --color-card: #ffffff;
-      --color-popover: #ffffff;
-      --color-muted: #e4e5e3;
-      --color-secondary: #efe9e5;
-      --color-accent: #efe4dd;
-      --color-input: #e3e3e4;
-      --color-border: #aeb0b3;
+      --color-background: #F7F4FC;
+      --color-card: #FFFFFF;
+      --color-popover: #FFFFFF;
+      --color-muted: #EDE8F5;
+      --color-secondary: #F1EAF9;
+      --color-accent: #EBDCF6;
+      --color-input: #FFFFFF;
+      --color-border: #C4BDD1;
 
       /* text */
-      --color-foreground: #222831;
-      --color-card-foreground: #222831;
-      --color-popover-foreground: #222831;
-      --color-secondary-foreground: #222831;
-      --color-muted-foreground: #4a5058;
-      --color-accent-foreground: #222831;
+      --color-foreground: #1B1024;
+      --color-card-foreground: #1B1024;
+      --color-popover-foreground: #1B1024;
+      --color-secondary-foreground: #1B1024;
+      --color-muted-foreground: #5D5470;
+      --color-accent-foreground: #1B1024;
 
       /* brand + states */
-      --color-primary: #a4490d;
-      --color-primary-foreground: #ffffff;
-      --color-ring: #a4490d;
-      --color-success: #0e7a45;
-      --color-warning: #8a5a00;
-      --color-danger: #c0292f;
-      --color-destructive: #c62828;
-      --color-destructive-foreground: #ffffff;
+      --color-primary: #7A0AA8;
+      --color-primary-foreground: #FFFFFF;
+      --color-primary-strong: #8E05C2;
+      --color-ring: #7A0AA8;
+      --color-success: #15803D;
+      --color-warning: #A16207;
+      --color-danger: #C0292F;
+      --color-destructive: #C62828;
+      --color-destructive-foreground: #FFFFFF;
 
       /* gradient stops (RN renders these via expo-linear-gradient) */
-      --color-glow: #efe8e3;
-      --color-accent-b: #d95f0e;
+      --color-glow: #EFE7F8;
+      --color-accent-b: #9D2FD9;
 
       /* hardware secp256r1 signature events (spec v2.1 §5A) */
-      --color-hardware: #6d4ad6;
+      --color-hardware: #8E05C2;
     }
   }
 }
 
 /*
- * Typography — professional pairing (Inter UI + JetBrains Mono data), the
- * user-approved replacement for the retired decorative display font. Fonts
- * are bundled locally via @expo-google-fonts and loaded in
- * src/app/_layout.tsx (expo-font) — no network fetch, no FOUT.
+ * Typography — Inter (UI) + JetBrains Mono (data), bundled locally via
+ * @expo-google-fonts and loaded in src/app/_layout.tsx (expo-font) —
+ * no network fetch at runtime, no FOUT.
  */
 @theme {
   --font-display: Inter_700Bold;
@@ -104,11 +106,10 @@
 }
 
 /*
- * Brand gradients — restrained per Ember Slate's technical mood.
- * Strings are consumed on web; on native, components read the stop colors
- * (--color-glow / --color-accent-b) and pass them to expo-linear-gradient.
+ * Brand gradients — the violet signature, used strategically (Gradient Trust):
+ * one ambient backdrop glow + one accent shimmer. Nothing else gets gradients.
  */
 @theme static {
-  --gradient-bg: linear-gradient(135deg, #222831 0%, #342e2f 100%);
-  --gradient-accent: linear-gradient(to right, #fd7014 0%, #ff8c29 100%);
+  --gradient-bg: linear-gradient(180deg, #1C032B 0%, #000000 55%);
+  --gradient-accent: linear-gradient(135deg, #8E05C2 0%, #C084FC 100%);
 }

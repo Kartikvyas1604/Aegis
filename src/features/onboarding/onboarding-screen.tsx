@@ -301,6 +301,39 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
                 </Text>
                 <Button label="Enter the app" variant="secondary" className="mt-3 w-full" onPress={onDone} />
               </>
+            ) : balanceQuery.data === 0n ? (
+              <>
+                <Text className="mt-2 text-xs font-body text-warning">
+                  Your wallet has 0 SOL — the deploy tx cannot even be simulated (your wallet declines it). Fund first,
+                  then deploy.
+                </Text>
+                {selectedNetwork.id === 'solana:localnet' ? (
+                  <Button
+                    label={airdropMutation.isPending ? 'Requesting airdrop…' : 'Request airdrop'}
+                    variant="secondary"
+                    size="sm"
+                    loading={airdropMutation.isPending}
+                    className="mt-3"
+                    onPress={() => airdropMutation.mutate()}
+                  />
+                ) : (
+                  <Button
+                    label="Open devnet faucet"
+                    variant="secondary"
+                    size="sm"
+                    className="mt-3"
+                    onPress={() => void openURL(getFaucetUrl(wallet.address ?? undefined))}
+                  />
+                )}
+                <Button
+                  label={balanceQuery.isFetching ? 'Checking…' : "I've funded it — recheck"}
+                  variant="secondary"
+                  size="sm"
+                  loading={balanceQuery.isFetching}
+                  className="mt-2"
+                  onPress={() => void balanceQuery.refetch()}
+                />
+              </>
             ) : (
               <>
                 <Text className="mt-2 text-xs font-body text-muted-foreground">
@@ -332,7 +365,6 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
                         await depositMutation.mutateAsync(10_000_000n)
                       } catch (error) {
                         initializeMutation.reset()
-                        // Surface the real error through the mutation's error state.
                         throw error
                       }
                     })().catch((error) => {
