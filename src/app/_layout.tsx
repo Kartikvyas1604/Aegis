@@ -12,12 +12,18 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context'
 import { AppIdentity, createSolanaDevnet, createSolanaLocalnet, MobileWalletProvider } from '../solana/mwa'
+import { appIdentityUri } from '../solana/mwa'
 import { CoSignHost } from '../components/cosign-host'
 import { NetworkProvider } from '../features/network/network-provider'
 
 // Localnet: run `npx solana-mobile@latest localnet` to start it and forward it to the device.
 const networks = [createSolanaDevnet(), createSolanaLocalnet({ url: 'http://localhost:8899' })]
-export const identity: AppIdentity = { name: 'aegis' }
+export const identity: AppIdentity = {
+  name: 'AEGIS',
+  // Real, fetchable origin — wallets display it and verify the app identity.
+  ...(appIdentityUri ? { uri: appIdentityUri } : {}),
+  ...(appIdentityUri ? { icon: `${appIdentityUri}/identity-icon.png` } : {}),
+}
 const queryClient = new QueryClient()
 
 /**

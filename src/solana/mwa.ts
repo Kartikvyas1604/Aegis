@@ -10,3 +10,11 @@
  * directly from feature code.
  */
 export * from '@wallet-ui/react-native-kit'
+
+/**
+ * App identity presented in the wallet's connect sheet (MWA AppIdentity:
+ * { uri?, icon?, name? }). The uri is what wallets verify/display as the
+ * app's origin — a real, fetchable URL kills the "identity could not be
+ * verified" placeholder warning in Phantom.
+ */
+export const appIdentityUri = process.env.EXPO_PUBLIC_PROXY_URL
