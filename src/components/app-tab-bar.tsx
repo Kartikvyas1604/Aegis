@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native'
-import { Shield, SlidersHorizontal, Waves } from 'lucide-react-native'
+import { Shield, SlidersHorizontal, Activity } from 'lucide-react-native'
 import type { LucideIcon } from 'lucide-react-native'
 import { usePathname, useRouter } from 'expo-router'
 import { useCSSVariable } from 'uniwind'
@@ -15,7 +15,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { route: '/', label: 'Vault', icon: Shield },
   { route: '/policy', label: 'Policy', icon: SlidersHorizontal },
-  { route: '/activity', label: 'Activity', icon: Waves },
+  { route: '/activity', label: 'Activity', icon: Activity },
 ]
 
 /**

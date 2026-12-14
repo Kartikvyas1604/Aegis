@@ -192,6 +192,12 @@ importers:
       '@expo-google-fonts/caesar-dressing':
         specifier: ^0.4.1
         version: 0.4.1
+      '@expo-google-fonts/inter':
+        specifier: ^0.4.3
+        version: 0.4.3
+      '@expo-google-fonts/jetbrains-mono':
+        specifier: ^0.4.1
+        version: 0.4.1
       '@expo-google-fonts/xanh-mono':
         specifier: ^0.4.1
         version: 0.4.1
@@ -801,6 +807,12 @@ packages:
 
   '@expo-google-fonts/caesar-dressing@0.4.1':
     resolution: {integrity: sha512-MRvAyYnyc96KEDtnfyRAgBaJE1IgSjELHkN1luyXkcN1tU/tdrYh61smhVm1FxYGQtfmTG9pfLiZ75tl3hZS/w==}
+
+  '@expo-google-fonts/inter@0.4.3':
+    resolution: {integrity: sha512-wXmsU0xo/mE4B6MblYXLa0QAXbSnkHXqqaX31sXVbI2ZH9A+dMX7zukR+a0UeU3s46GdUt9ehZtsqKsJoDoptw==}
+
+  '@expo-google-fonts/jetbrains-mono@0.4.1':
+    resolution: {integrity: sha512-CslACrtMOcRwoWXCO7OMEI+9w3fukWSoBtvNz46OqPoogEuuoY0tkDY1O8sFumk8t0pC6Cx0Xr95O0TOQhpkug==}
 
   '@expo-google-fonts/xanh-mono@0.4.1':
     resolution: {integrity: sha512-5VGpU1BbhnjfiTO7bke0EKmyvDetjqmgRBBtJvcuf71ap4h1RQ0//h28Om/Ad9xG4RdI9rhgalBn8tCeQo8sRA==}
@@ -5936,6 +5948,10 @@ snapshots:
       levn: 0.4.1
 
   '@expo-google-fonts/caesar-dressing@0.4.1': {}
+
+  '@expo-google-fonts/inter@0.4.3': {}
+
+  '@expo-google-fonts/jetbrains-mono@0.4.1': {}
 
   '@expo-google-fonts/xanh-mono@0.4.1': {}
 

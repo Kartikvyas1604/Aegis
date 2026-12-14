@@ -88,15 +88,19 @@
 }
 
 /*
- * Typography — user-selected trio (Caesar Dressing display + Xanh Mono body).
- * Fonts are bundled locally via @expo-google-fonts and loaded in src/app/_layout.tsx
- * (expo-font) — no network fetch at runtime, no FOUT.
+ * Typography — professional pairing (Inter UI + JetBrains Mono data), the
+ * user-approved replacement for the retired decorative display font. Fonts
+ * are bundled locally via @expo-google-fonts and loaded in
+ * src/app/_layout.tsx (expo-font) — no network fetch, no FOUT.
  */
 @theme {
-  --font-display: CaesarDressing_400Regular;
-  --font-body: XanhMono_400Regular;
-  --font-mono: XanhMono_400Regular;
-  --font-italic: XanhMono_400Regular_Italic;
+  --font-display: Inter_700Bold;
+  --font-body: Inter_400Regular;
+  --font-medium: Inter_500Medium;
+  --font-semibold: Inter_600SemiBold;
+  --font-bold: Inter_700Bold;
+  --font-mono: JetBrainsMono_400Regular;
+  --font-mono-medium: JetBrainsMono_500Medium;
 }
 
 /*

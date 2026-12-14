@@ -24,6 +24,18 @@ type ActionKind = 'retry' | 'faucet' | 'explorer' | 'policy' | 'none'
 /** Anchor error codes and MWA/wallet substrings → plain English + recovery. */
 const RULES: Rule[] = [
   {
+    // MWA protocol: "-3/sign request declined" (code -3 = the sign prompt was
+    // declined in the wallet app — by the user or by a cancel/timeout there).
+    match: (m) => /sign\s*request\s*declined|^-3\//i.test(m),
+    decode: () => ({
+      kind: 'cancelled',
+      title: 'Sign request declined',
+      message:
+        'The sign request was declined in your wallet app. Open AEGIS again and tap Deploy — then APPROVE the request when your wallet pops up. (If nothing popped up, make sure your wallet app is open in the background.)',
+      action: { label: 'Deploy again', kind: 'retry' },
+    }),
+  },
+  {
     // MWA / wallet-adapter cancellation — a state change, not an error.
     match: (m) => /user\s*(declined|rejected|cancelled|canceled)|ERROR_USER_DECLINED|wallet.*denied/i.test(m),
     decode: () => ({

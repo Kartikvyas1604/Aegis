@@ -123,7 +123,7 @@ export function PolicyScreen() {
       const { txSig } = await runHardwareGuardedSwap({
         ownerAddress: wallet.address,
         walletSigner: (wallet as unknown as {
-          getTransactionSigner: (address: string) => never
+          getTransactionSigner: (address: string, minContextSlot?: number) => never
         }).getTransactionSigner(wallet.address, 0),
         amountIn: 1_000_000n, // 1.000000 quote — the demo trade size
         targetMint: scannedMint,

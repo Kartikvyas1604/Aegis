@@ -3,6 +3,7 @@
     "scheme": "aegis",
     "userInterfaceStyle": "automatic",
     "orientation": "default",
+    "icon": "./assets/images/icon.png",
     "web": {
       "output": "static"
     },
@@ -10,7 +11,11 @@
     "slug": "aegis",
     "description": "Non-custodial hardware-enclave transaction firewall for Solana wallets and autonomous AI trading agents, gated by live CoinGecko data.",
     "android": {
-      "package": "com.anonymous.aegis"
+      "package": "com.anonymous.aegis",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#222831"
+      }
     },
     "plugins": [
       [
@@ -20,12 +25,7 @@
           "skipOnboarding": true
         }
       ],
-      "expo-router",
-      "./plugins/withAegisWidget.js",
-      "./plugins/withShareSheet.js"
-    ],
-    "ios": {
-      "bundleIdentifier": "com.anonymous.aegis"
-    }
+      "expo-router"
+    ]
   }
 }

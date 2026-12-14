@@ -1,5 +1,6 @@
 import { openURL } from 'expo-linking'
-import { RefreshCw, SlidersHorizontal, Waves } from 'lucide-react-native'
+import { RefreshCw } from 'lucide-react-native'
+
 import { useEffect, useMemo } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { useQueryClient } from '@tanstack/react-query'
@@ -15,6 +16,7 @@ import { Card } from '../../components/ui/card'
 import { ErrorState } from '../../components/ui/states'
 import { FormattedNumber } from '../../components/ui/formatted-number'
 import { Skeleton } from '../../components/ui/skeleton'
+import { AegisLogo } from '../../components/brand/aegis-logo'
 import { HardCapMeter } from '../../components/hard-cap-meter'
 import { haptics } from '../../theme/tokens'
 import { cssColorToRgba } from '../../utils/css-color'
@@ -97,9 +99,7 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
       {/* Header: wordmark + network chip, then the wallet chip on its own row */}
       <View className="px-4 pb-1 pt-3">
         <View className="flex-row items-center justify-between">
-          <Text className="text-2xl font-display tracking-wide text-foreground" accessibilityLabel="AEGIS">
-            AEGIS
-          </Text>
+          <AegisLogo markSize={30} textSize={19} />
           <Badge severity={selectedNetwork.label === 'Devnet' ? 'warning' : 'safe'} label={selectedNetwork.label} />
         </View>
         {address ? <AddressChip address={address} label="Wallet" showExplorer={false} className="mt-1" /> : null}
@@ -178,8 +178,7 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
             <Button
               variant="secondary"
               label="Policy"
-              icon={<SlidersHorizontal size={16} color={primaryColor} aria-hidden />}
-              onPress={() => {
+                onPress={() => {
                 void haptics.light()
                 onOpenPolicy()
               }}
@@ -188,8 +187,7 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
             <Button
               variant="secondary"
               label="Activity"
-              icon={<Waves size={16} color={primaryColor} aria-hidden />}
-              onPress={() => {
+                onPress={() => {
                 void haptics.light()
                 onOpenActivity()
               }}
@@ -198,8 +196,7 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
             <Button
               variant="secondary"
               label="Refresh"
-              icon={<RefreshCw size={16} color={mutedColor} aria-hidden />}
-              onPress={refresh}
+                onPress={refresh}
             />
           </View>
 
