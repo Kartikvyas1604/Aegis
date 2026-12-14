@@ -40,7 +40,9 @@ const bpsToPct = (bps: number): number => bps / 100
 export function PolicyScreen() {
   const trackColor = cssColorToRgba(String(useCSSVariable('--color-muted') ?? ''))
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
-  const successColor = cssColorToRgba(String(useCSSVariable('--color-success') ?? ''))
+  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
+  const paperColor = cssColorToRgba(String(useCSSVariable('--color-foreground') ?? ''))
+  const ctaLabelColor = cssColorToRgba(String(useCSSVariable('--color-primary-foreground') ?? ''))
   const cardColor = cssColorToRgba(String(useCSSVariable('--color-card') ?? ''))
 
   // Share-sheet deep link (aegis://policy?mint=CA from shared text).
@@ -221,7 +223,7 @@ export function PolicyScreen() {
                               ? 'Broadcasting atomic swap…'
                               : 'Settled onchain ✓'
                       }
-                      icon={<ShieldCheck size={16} color={successColor} aria-hidden />}
+                      icon={<ShieldCheck size={16} color={ctaLabelColor} aria-hidden />}
                       loading={swapPhase === 'signing' || swapPhase === 'sending'}
                       disabled={swapPhase !== 'idle'}
                       onPress={() => void guardedSwap()}
@@ -289,16 +291,16 @@ export function PolicyScreen() {
                 description="Mint authority still active — supply can be printed"
                 value={draft.blockMintable}
                 onChange={(v: boolean) => setDraftOverride((d) => ({ ...(d ?? {}), blockMintable: v }))}
-                trackColor={{ false: trackColor, true: successColor }}
-                thumbColor={cardColor}
+                trackColor={{ false: trackColor, true: primaryColor }}
+                thumbColor={paperColor}
               />
               <PolicyToggleRow
                 label="Block freezable tokens"
                 description="Freeze authority still active — funds can be frozen"
                 value={draft.blockFreezable}
                 onChange={(v: boolean) => setDraftOverride((d) => ({ ...(d ?? {}), blockFreezable: v }))}
-                trackColor={{ false: trackColor, true: successColor }}
-                thumbColor={cardColor}
+                trackColor={{ false: trackColor, true: primaryColor }}
+                thumbColor={paperColor}
               />
             </View>
 

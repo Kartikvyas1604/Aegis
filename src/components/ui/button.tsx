@@ -8,7 +8,7 @@ type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'hardware'
 type Size = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  primary: 'bg-primary-strong text-primary-foreground',
+  primary: 'bg-primary text-primary-foreground',
   secondary: 'border border-border bg-transparent text-foreground',
   danger: 'bg-destructive text-destructive-foreground',
   ghost: 'bg-transparent text-foreground',
@@ -16,7 +16,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
 }
 
 const ACTIVE_CLASSES: Record<Variant, string> = {
-  primary: 'active:bg-primary-strong/88',
+  primary: 'active:bg-primary/90',
   secondary: 'active:bg-muted',
   danger: 'active:bg-destructive/85',
   ghost: 'active:bg-muted',
