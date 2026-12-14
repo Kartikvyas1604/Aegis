@@ -91,7 +91,9 @@ export function ActivityScreen() {
                     ? 'Agent online'
                     : agentStatus.online === false
                       ? 'Agent offline'
-                      : 'Checking…'}
+                      : agentStatus.isPending
+                        ? 'Checking…'
+                        : 'Status unknown'}
                 </Text>
               </View>
             </View>

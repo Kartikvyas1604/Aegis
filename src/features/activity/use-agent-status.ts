@@ -23,13 +23,13 @@ export function useAgentStatus(): AgentStatusResult {
     refetchInterval: 12_000,
     staleTime: 4_000,
     retry: 1,
-    queryFn: async (): Promise<boolean> => {
+    queryFn: async (): Promise<boolean | null> => {
       try {
         const res = await proxyClient.agentStatus()
         return res.online
       } catch {
         const health = await proxyClient.health()
-        return Boolean(health.agentOnline)
+        return health.agentOnline ?? null
       }
     },
   })
