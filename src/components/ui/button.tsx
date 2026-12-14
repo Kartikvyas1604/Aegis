@@ -110,7 +110,7 @@ export function Button({
       ) : (
         icon
       )}
-      <Text className={cn('text-sm font-body', LABEL_CLASSES[variant])}>{label}</Text>
+      <Text className={cn('text-sm font-medium', LABEL_CLASSES[variant])}>{label}</Text>
     </Pressable>
   )
 }

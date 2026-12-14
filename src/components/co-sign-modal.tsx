@@ -128,7 +128,7 @@ export function CoSignModal({
               <Fingerprint size={18} color={hardwareColor} aria-hidden />
             </View>
             <View className="flex-1">
-              <Text className="text-lg font-display tracking-wide text-foreground">Hardware approval</Text>
+              <Text className="text-lg font-display tracking-tight text-foreground">Hardware approval</Text>
               <Text className="text-xs font-body text-muted-foreground">
                 An agent trade was blocked onchain. Your fingerprint can co-sign it.
               </Text>

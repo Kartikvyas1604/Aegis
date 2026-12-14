@@ -92,26 +92,30 @@ Utilities are generated straight from the variables: `bg-background`, `bg-card`,
 | border / background | 1.51:1 ✓ | 1.94:1 ✓ |
 | success / warning / danger text on background | 7.6 / 8.0 / 5.4:1 ✓ | all ≥4.5:1 ✓ |
 
-## Typography — Caesar Dressing + Xanh Mono (user-selected)
+## Typography — Inter + JetBrains Mono (professional pass, 2026-12-14)
 
-- **Display (headings, wordmark, hero):** Caesar Dressing 400 (`font-display`)
-- **Body / UI / small:** Xanh Mono 400 (`font-body`, also `font-mono`)
-- **Italic accents:** Xanh Mono Italic (`font-italic`)
+- **Display (screen titles):** Inter 700 (`font-display`) — clean geometric authority, tracking-tight
+- **Body / UI:** Inter 400 (`font-body`), emphasis Inter 500/600 (`font-medium`/`font-semibold`)
+- **Data (balances, prices, addresses, signatures):** JetBrains Mono 400 (`font-mono`) — tabular by nature
 
-Wired via `@expo-google-fonts` packages + `expo-font` in `src/app/_layout.tsx` (bundled in the APK — no runtime fetch, no FOUT). CSS variables: `--font-display`, `--font-body`, `--font-mono`, `--font-italic` in `@theme`.
+The earlier decorative pairing (Caesar Dressing + Xanh Mono) was retired at the user's direction — its metrics caused cramped/overlapping text on device and didn't read as professional for a security product. Wired via `@expo-google-fonts/inter` + `@expo-google-fonts/jetbrains-mono` + `expo-font` in `src/app/_layout.tsx` (bundled in the APK — no runtime fetch, no FOUT). CSS variables: `--font-display`, `--font-body`, `--font-medium`, `--font-semibold`, `--font-bold`, `--font-mono`, `--font-mono-medium` in `@theme`.
 
-**Numeric discipline (critical):** Xanh Mono is monospaced, so every number is naturally tabular. Still set `fontVariant: ['tabular-nums']` (spec §5A) on all live-updating values. Caesar Dressing is display-only — never use it for numbers or body text.
+**Numeric discipline (critical):** JetBrains Mono is monospaced, so every number is naturally tabular. Still set `fontVariant: ['tabular-nums']` (spec §5A) on all live-updating values. Inter is never used for data-dense numerals; JetBrains Mono is never used for long body copy.
+
+### Logo
+
+The wordmark is now a designed lockup — `AegisLogo` (`src/components/brand/aegis-logo.tsx`): an **ember shield with an "A" negative on the ink rounded-square** (`AegisMark`, pure SVG, fixed brand colors identical in both themes) beside "AEGIS" set in Inter bold with wide tracking. The same geometry ships as the app icon (`assets/images/icon.svg` → `icon.png`, wired in `app.json` with a `#222831` adaptive-icon background). Don't re-typeset the wordmark in other fonts — use the lockup component.
 
 ### Type scale (recommended)
 
 | Role | Class | Use |
 |---|---|---|
-| Display | `text-4xl font-display` | Screen titles, wordmark — one per screen |
-| H1 (page) | `text-3xl font-display tracking-tight` | Feature headers |
-| H2 (section) | `text-xl font-body` | Section breaks |
-| H3 (subsection) | `text-base font-body` | Card titles |
+| Display | `text-2xl font-display tracking-tight` | Screen titles — one per screen |
+| H1 (page) | `text-xl font-display tracking-tight` | Feature headers |
+| H2 (section) | `text-base font-semibold` | Section breaks |
+| H3 (subsection) | `text-sm font-medium` | Card titles |
 | Body | `text-sm font-body` | Default UI text |
-| Reading | `text-base leading-7 font-body` | Long-form onboarding copy |
+| Reading | `text-base leading-6 font-body` | Long-form onboarding copy |
 | Small / caption | `text-xs text-muted-foreground font-body` | Meta, timestamps, attribution |
 | Data | `font-mono tabular-nums` | Balances, prices, bps, signatures |
 
@@ -185,4 +189,4 @@ Hype words (revolutionary, game-changing, unleash, supercharge), emojis, exclama
 
 ---
 
-_Last updated: 2026-12-14. Palette: Ember Slate (user seeds #222831 #393E46 #FD7014 #EEEEEE) · Typography: Caesar Dressing + Xanh Mono · Gradients: enabled (restrained)._
+_Last updated: 2026-12-14. Palette: Ember Slate (user seeds #222831 #393E46 #FD7014 #EEEEEE) · Typography: Inter + JetBrains Mono · Gradients: enabled (restrained)._

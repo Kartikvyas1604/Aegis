@@ -85,7 +85,6 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
     quotePriceQuery.data != null && vault?.quoteRaw != null ? quotePriceQuery.data * Number(vault.quoteRaw) : null
 
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
-  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
 
   function refresh() {
     void haptics.light()
@@ -178,7 +177,7 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
             <Button
               variant="secondary"
               label="Policy"
-                onPress={() => {
+              onPress={() => {
                 void haptics.light()
                 onOpenPolicy()
               }}
@@ -187,17 +186,13 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
             <Button
               variant="secondary"
               label="Activity"
-                onPress={() => {
+              onPress={() => {
                 void haptics.light()
                 onOpenActivity()
               }}
               className="flex-1"
             />
-            <Button
-              variant="secondary"
-              label="Refresh"
-                onPress={refresh}
-            />
+            <Button variant="secondary" label="Refresh" onPress={refresh} />
           </View>
 
           <Attribution className="pb-2" />

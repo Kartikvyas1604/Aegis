@@ -1,10 +1,10 @@
 import Slider from '@react-native-community/slider'
-import { Save, Share2, ShieldCheck } from 'lucide-react-native'
 import { useState } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Switch, ScrollView, Text, TextInput, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 import { TokenIntelCard } from './token-intel-card'
+import { ShieldCheck } from 'lucide-react-native'
 import { isValidMint, useTokenRisk } from './use-token-risk'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
@@ -122,9 +122,11 @@ export function PolicyScreen() {
       void haptics.medium()
       const { txSig } = await runHardwareGuardedSwap({
         ownerAddress: wallet.address,
-        walletSigner: (wallet as unknown as {
-          getTransactionSigner: (address: string, minContextSlot?: number) => never
-        }).getTransactionSigner(wallet.address, 0),
+        walletSigner: (
+          wallet as unknown as {
+            getTransactionSigner: (address: string, minContextSlot?: number) => never
+          }
+        ).getTransactionSigner(wallet.address, 0),
         amountIn: 1_000_000n, // 1.000000 quote — the demo trade size
         targetMint: scannedMint,
       })
@@ -163,7 +165,7 @@ export function PolicyScreen() {
   return (
     <View className="flex-1">
       <View className="px-4 pb-1 pt-3">
-        <Text className="text-2xl font-display tracking-wide text-foreground">Policy</Text>
+        <Text className="text-2xl font-display tracking-tight text-foreground">Policy</Text>
         <Text className="mt-0.5 text-xs font-body text-muted-foreground">
           The shield rules. Saves go onchain and are immutable — only your fingerprint can co-sign past them.
         </Text>
@@ -174,10 +176,7 @@ export function PolicyScreen() {
         <View className="px-4">
           {/* Scanner */}
           <Card className="mb-3">
-            <View className="mb-2 flex-row items-center gap-2">
-              <Share2 size={15} color={mutedColor} aria-hidden />
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">CoinGecko risk scanner</Text>
-            </View>
+            <Text className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">CoinGecko risk scanner</Text>
             <View className="flex-row gap-2">
               <TextInput
                 value={input}
@@ -213,7 +212,15 @@ export function PolicyScreen() {
                 {vault?.exists && risk.report ? (
                   <View className="mt-3">
                     <Button
-                      label={swapPhase === 'idle' ? 'Guarded swap · 1.00 (hardware chip)' : swapPhase === 'signing' ? 'Approve on the hardware chip…' : swapPhase === 'sending' ? 'Broadcasting atomic swap…' : 'Settled onchain ✓'}
+                      label={
+                        swapPhase === 'idle'
+                          ? 'Guarded swap · 1.00 (hardware chip)'
+                          : swapPhase === 'signing'
+                            ? 'Approve on the hardware chip…'
+                            : swapPhase === 'sending'
+                              ? 'Broadcasting atomic swap…'
+                              : 'Settled onchain ✓'
+                      }
                       icon={<ShieldCheck size={16} color={successColor} aria-hidden />}
                       loading={swapPhase === 'signing' || swapPhase === 'sending'}
                       disabled={swapPhase !== 'idle'}
@@ -230,7 +237,8 @@ export function PolicyScreen() {
                     ) : null}
                     {risk.report.level === 'blocked' ? (
                       <Text className="mt-1 text-center text-[11px] font-body text-danger">
-                        This token tripped the policy — the chip signature will NOT bypass the vault: the swap reverts unless you co-sign, and the vault still enforces the hard cap.
+                        This token tripped the policy — the chip signature will NOT bypass the vault: the swap reverts
+                        unless you co-sign, and the vault still enforces the hard cap.
                       </Text>
                     ) : null}
                   </View>
@@ -245,10 +253,7 @@ export function PolicyScreen() {
 
           {/* Policy controls */}
           <Card className="mb-3">
-            <View className="mb-3 flex-row items-center gap-2">
-              <ShieldCheck size={15} color={successColor} aria-hidden />
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Autonomous guardrails</Text>
-            </View>
+            <Text className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">Autonomous guardrails</Text>
 
             <PolicySliderRow
               label="Max autonomous per hour"
@@ -328,7 +333,6 @@ export function PolicyScreen() {
           <>
             <Button
               label={savePolicyMutation.isPending ? 'Saving policy onchain…' : 'Save Policy Onchain'}
-              icon={<Save size={16} color={mutedColor} aria-hidden />}
               disabled={!dirty || savePolicyMutation.isPending}
               onPress={() => {
                 void haptics.medium()

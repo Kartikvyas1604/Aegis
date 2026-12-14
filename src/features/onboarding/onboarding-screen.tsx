@@ -12,6 +12,7 @@ import { useVaultProgram } from '../vault/use-vault-program'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { useAirdropMutation } from '../account/data-access/use-airdrop-mutation'
 import { Badge } from '../../components/ui/badge'
+import { AegisLogo } from '../../components/brand/aegis-logo'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { AddressChip } from '../../components/ui/address-chip'
@@ -49,7 +50,9 @@ async function buildInitializeInput() {
   const { getExpoPublicEnvVariable } = await import('../../utils/env')
   const oracle = getExpoPublicEnvVariable('EXPO_PUBLIC_ATTESTATION_ORACLE')
   if (!oracle) {
-    throw new Error('EXPO_PUBLIC_ATTESTATION_ORACLE is not set — copy the oracle pubkey printed by aegis-proxy into .env.')
+    throw new Error(
+      'EXPO_PUBLIC_ATTESTATION_ORACLE is not set — copy the oracle pubkey printed by aegis-proxy into .env.',
+    )
   }
   const { getHardwareAvailability } = await import('../../solana/hardware')
   const availability = await getHardwareAvailability()
@@ -150,7 +153,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
   return (
     <View className="flex-1">
       <View className="px-4 pb-1 pt-6">
-        <Text className="text-3xl font-display tracking-wide text-foreground">AEGIS</Text>
+        <AegisLogo markSize={34} textSize={22} />
         <Text className="mt-1 text-sm font-body text-muted-foreground">
           The transaction firewall for your wallet. Three steps and your money has a hardware-guarded vault.
         </Text>
@@ -310,7 +313,9 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
                       ? 'Deploying + funding vault…'
                       : 'Deploy & fund vault'
                   }
-                  loading={initializeMutation.isPending || fundDemoTokensMutation.isPending || depositMutation.isPending}
+                  loading={
+                    initializeMutation.isPending || fundDemoTokensMutation.isPending || depositMutation.isPending
+                  }
                   className="mt-3 w-full"
                   onPress={() => {
                     void haptics.medium()

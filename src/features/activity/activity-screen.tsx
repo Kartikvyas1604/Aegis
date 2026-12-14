@@ -1,4 +1,4 @@
-import { Bot, Zap } from 'lucide-react-native'
+import { Bot } from 'lucide-react-native'
 import { useState } from 'react'
 import { FlatList, RefreshControl, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
@@ -25,7 +25,6 @@ import { cn } from '../../utils/cn'
  * included) so content of any length scrolls — nothing clips.
  */
 export function ActivityScreen() {
-  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
   const [triggerError, setTriggerError] = useState<unknown>(null)
 
@@ -61,17 +60,16 @@ export function ActivityScreen() {
       renderItem={({ item }) => <TxProofCard event={item} className={cn('mb-2')} />}
       ListHeaderComponent={
         <View className="px-4 pb-3 pt-3">
-          <Text className="text-2xl font-display tracking-wide text-foreground">Activity</Text>
+          <Text className="text-2xl font-display tracking-tight text-foreground">Activity</Text>
           <Text className="mt-0.5 text-xs font-body text-muted-foreground">
             Every agent attempt, block, and hardware override — with onchain proof.
           </Text>
 
           {/* Trigger Live Agent Trade panel */}
           <Card className="mt-3">
-            <View className="mb-2 flex-row items-center gap-2">
-              <Bot size={15} color={mutedColor} aria-hidden />
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Trigger live agent trade</Text>
-            </View>
+            <Text className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">
+              Trigger live agent trade
+            </Text>
             {!programConfigured ? (
               <Text className="text-xs font-body text-muted-foreground">
                 Link the vault program (GATE 2) first — the agent trades against a deployed vault.
@@ -95,7 +93,6 @@ export function ActivityScreen() {
                     size="sm"
                     variant="secondary"
                     label="Risky token"
-                    icon={<Zap size={14} color={primaryColor} aria-hidden />}
                     loading={runTrade.isPending}
                     onPress={() => void trigger('risky')}
                     className="flex-1"

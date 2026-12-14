@@ -189,16 +189,10 @@ importers:
 
   .:
     dependencies:
-      '@expo-google-fonts/caesar-dressing':
-        specifier: ^0.4.1
-        version: 0.4.1
       '@expo-google-fonts/inter':
         specifier: ^0.4.3
         version: 0.4.3
       '@expo-google-fonts/jetbrains-mono':
-        specifier: ^0.4.1
-        version: 0.4.1
-      '@expo-google-fonts/xanh-mono':
         specifier: ^0.4.1
         version: 0.4.1
       '@expo/metro-runtime':
@@ -805,17 +799,11 @@ packages:
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@expo-google-fonts/caesar-dressing@0.4.1':
-    resolution: {integrity: sha512-MRvAyYnyc96KEDtnfyRAgBaJE1IgSjELHkN1luyXkcN1tU/tdrYh61smhVm1FxYGQtfmTG9pfLiZ75tl3hZS/w==}
-
   '@expo-google-fonts/inter@0.4.3':
     resolution: {integrity: sha512-wXmsU0xo/mE4B6MblYXLa0QAXbSnkHXqqaX31sXVbI2ZH9A+dMX7zukR+a0UeU3s46GdUt9ehZtsqKsJoDoptw==}
 
   '@expo-google-fonts/jetbrains-mono@0.4.1':
     resolution: {integrity: sha512-CslACrtMOcRwoWXCO7OMEI+9w3fukWSoBtvNz46OqPoogEuuoY0tkDY1O8sFumk8t0pC6Cx0Xr95O0TOQhpkug==}
-
-  '@expo-google-fonts/xanh-mono@0.4.1':
-    resolution: {integrity: sha512-5VGpU1BbhnjfiTO7bke0EKmyvDetjqmgRBBtJvcuf71ap4h1RQ0//h28Om/Ad9xG4RdI9rhgalBn8tCeQo8sRA==}
 
   '@expo/cli@58.1.23':
     resolution: {integrity: sha512-MasERAE2h9raacYvTJHwmNA6lyH9b+EXdhrHHpVpqbJnciT0AxnO38Y+DeiRvHA6McchFTcdm+4IkBJW0jTQMA==}
@@ -5947,13 +5935,9 @@ snapshots:
       '@eslint/core': 0.17.0
       levn: 0.4.1
 
-  '@expo-google-fonts/caesar-dressing@0.4.1': {}
-
   '@expo-google-fonts/inter@0.4.3': {}
 
   '@expo-google-fonts/jetbrains-mono@0.4.1': {}
-
-  '@expo-google-fonts/xanh-mono@0.4.1': {}
 
   '@expo/cli@58.1.23(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.18)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(expo-router@58.0.34)(expo@58.0.26)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)':
     dependencies:

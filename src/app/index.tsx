@@ -6,6 +6,7 @@ import { VaultHome } from '../features/vault/vault-home'
 import { AppShell } from '../components/app-shell'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { AegisLogo } from '../components/brand/aegis-logo'
 
 /**
  * Vault home. Unconnected wallets get a one-tap welcome (real MWA connect
@@ -39,7 +40,7 @@ function Welcome() {
   return (
     <View className="flex-1 px-4">
       <View className="pb-2 pt-8">
-        <Text className="text-4xl font-display tracking-wide text-foreground">AEGIS</Text>
+        <AegisLogo markSize={38} textSize={24} />
         <Text className="mt-2 text-sm font-body text-muted-foreground">
           A hardware-enclave transaction firewall for Solana. Your vault, your rules — enforced onchain, gated by live
           CoinGecko risk data.
