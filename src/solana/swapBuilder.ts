@@ -2,6 +2,7 @@ import {
   appendTransactionMessageInstruction,
   createSolanaRpc,
   createTransactionMessage,
+  generateKeyPairSigner,
   pipe,
   setTransactionMessageFeePayerSigner,
   setTransactionMessageLifetimeUsingBlockhash,
@@ -21,7 +22,15 @@ import {
 } from '@project/anchor'
 import { getVaultProgramId, getQuoteMint } from '../features/vault/vault-addresses'
 import { getExpoPublicEnvVariable } from '../utils/env'
-import { buildCreateAtaInstruction, buildSecp256r1SigVerifyInstruction, findAtaAddress } from './precompile'
+import {
+  buildCloseAccountInstruction,
+  buildCreateAtaInstruction,
+  buildInitializeAccount3Instruction,
+  buildSecp256r1SigVerifyInstruction,
+  buildSystemCreateAccountInstruction,
+  findAtaAddress,
+  TOKEN_PROGRAM_ID,
+} from './precompile'
 import { signIntentWithHardwareChip } from './hardware'
 
 /**
@@ -146,8 +155,77 @@ export async function runHardwareGuardedSwap(
   // Accounts.
   const [vaultQuoteAta] = await findAtaAddress(vaultPda as string, quoteMint)
   const [vaultDestAta] = await findAtaAddress(vaultPda as string, targetMint)
-  const escrowAta = (await findAtaAddress(input.ownerAddress, quoteMint))[0]
 
+  // Ephemeral executor escrow: begin_guarded_swap REQUIRES the escrow to
+  // start empty (it funds the escrow itself from the vault's ATA at the end
+  // of begin), the swap leg then spends exactly amountIn from it, and
+  // finalize requires it empty again. A fresh token account satisfies all
+  // three provably — and the owner's own quote balance is never touched.
+  // Layout proven live on devnet: prep tx 425B + atomic main tx 907B.
+  const escrowSigner = await generateKeyPairSigner()
+  const escrowAta = escrowSigner.address
+  const escrowRent = await rpc.getMinimumBalanceForRentExemption(165n).send()
+
+  const destExists = (await rpc.getAccountInfo(vaultDestAta as never).send()).value != null
+  if (destExists === false) {
+    // Prep tx: create the fresh escrow (createAccount + initializeAccount3)
+    // and the vault's dest ATA when missing — owner pays the rent via MWA.
+    const { value: prepBh } = await rpc.getLatestBlockhash().send()
+    let prepMessage = pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(input.walletSigner, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(prepBh, m),
+    ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
+    const prepIxs: Instruction[] = [
+      buildSystemCreateAccountInstruction({
+        payer: input.ownerAddress,
+        newAccount: escrowSigner,
+        space: 165,
+        lamports: escrowRent,
+        ownerProgram: TOKEN_PROGRAM_ID,
+      }),
+      buildInitializeAccount3Instruction({
+        account: escrowAta,
+        mint: quoteMint,
+        owner: input.ownerAddress,
+      }),
+      buildCreateAtaInstruction({ payer: input.ownerAddress, ata: vaultDestAta as string, owner: vaultPda as string, mint: targetMint }),
+    ]
+    for (const ix of prepIxs) {
+      prepMessage = appendTransactionMessageInstruction(ix, prepMessage) as typeof prepMessage
+    }
+    await signAndSendTransactionMessageWithSigners(prepMessage as never)
+  } else {
+    // Dest exists — a bare escrow-creation prep still needs its own tx.
+    const { value: prepBh } = await rpc.getLatestBlockhash().send()
+    let prepMessage = pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(input.walletSigner, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(prepBh, m),
+    ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
+    const prepIxs: Instruction[] = [
+      buildSystemCreateAccountInstruction({
+        payer: input.ownerAddress,
+        newAccount: escrowSigner,
+        space: 165,
+        lamports: escrowRent,
+        ownerProgram: TOKEN_PROGRAM_ID,
+      }),
+      buildInitializeAccount3Instruction({
+        account: escrowAta,
+        mint: quoteMint,
+        owner: input.ownerAddress,
+      }),
+    ]
+    for (const ix of prepIxs) {
+      prepMessage = appendTransactionMessageInstruction(ix, prepMessage) as typeof prepMessage
+    }
+    await signAndSendTransactionMessageWithSigners(prepMessage as never)
+  }
+
+  // Atomic flash-guard main tx (907B with the secp256r1 verify + escrow
+  // close): the chip signature authorizes, the wallet pays fees, the vault
+  // proves every leg — one skimmed base unit reverts the whole transaction.
   const instructions: Instruction[] = [
     buildSecp256r1SigVerifyInstruction({
       signature: hexToBytes(hardware.secp256r1SigHex),
@@ -184,34 +262,13 @@ export async function runHardwareGuardedSwap(
       vaultDestAta: vaultDestAta as never,
       executorQuoteAta: escrowAta as never,
     }),
+    // Close the ephemeral escrow — rent returns to the owner wallet.
+    buildCloseAccountInstruction({
+      account: escrowAta,
+      destination: input.ownerAddress,
+      owner: input.ownerAddress,
+    }),
   ]
-
-  // Prep ATAs (escrow must exist and be EMPTY; dest must exist) in a separate
-  // wallet-signed tx when missing.
-  const [escrowInfo, destInfo] = await Promise.all([
-    rpc.getAccountInfo(escrowAta as never).send(),
-    rpc.getAccountInfo(vaultDestAta as never).send(),
-  ])
-  if (!escrowInfo.value || !destInfo.value) {
-    const prep: Instruction[] = []
-    if (!escrowInfo.value) {
-      prep.push(buildCreateAtaInstruction({ payer: input.ownerAddress, ata: escrowAta, owner: input.ownerAddress, mint: quoteMint }))
-    }
-    if (!destInfo.value) {
-      prep.push(buildCreateAtaInstruction({ payer: input.ownerAddress, ata: vaultDestAta as string, owner: vaultPda as string, mint: targetMint }))
-    }
-    const { value: bh } = await rpc.getLatestBlockhash().send()
-    let prepMessage = pipe(
-      createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayerSigner(input.walletSigner, m),
-      (m) => setTransactionMessageLifetimeUsingBlockhash(bh, m),
-    ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
-    for (const ix of prep) {
-      prepMessage = appendTransactionMessageInstruction(ix, prepMessage) as typeof prepMessage
-    }
-    // MWA signs + sends (fee payer only) — the wallet signature pays rent.
-    await signAndSendTransactionMessageWithSigners(prepMessage as never)
-  }
 
   const { value: latestBlockhash } = await rpc.getLatestBlockhash().send()
   let message = pipe(

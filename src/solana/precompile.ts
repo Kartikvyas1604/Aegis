@@ -6,6 +6,7 @@ import {
   getU32Encoder,
   getU64Encoder,
   type Instruction,
+  type KeyPairSigner,
 } from '@solana/kit'
 import type { ReadonlyUint8Array } from '@solana/codecs-core'
 
@@ -103,6 +104,75 @@ export function buildCreateAtaInstruction(input: {
     ],
     data: u8.encode(1),
   }
+}
+
+/**
+ * System CreateAccount — funds + creates a fresh account owned by
+ * `ownerProgram` (System enum 0: lamports u64 + space u64 + owner 32B,
+ * accounts [from (payer), to (new), ownerProgram]). The new account's
+ * keypair signs locally: pass it as a kit KeyPairSigner and it rides on the
+ * account in the resolved-signer format Anchor's builders emit
+ * ({ address, role, signer }), which kit's message compiler reads.
+ */
+export function buildSystemCreateAccountInstruction(input: {
+  payer: string
+  newAccount: KeyPairSigner
+  space: number
+  lamports: bigint
+  ownerProgram: string
+}): Instruction {
+  const data = new Uint8Array(52)
+  const view = new DataView(data.buffer)
+  view.setUint32(0, 0, true) // SystemInstruction::CreateAccount
+  view.setBigUint64(4, input.lamports, true)
+  view.setBigUint64(12, BigInt(input.space), true)
+  data.set(getAddressEncoder().encode(input.ownerProgram as never), 20)
+  return {
+    programAddress: SYSTEM_PROGRAM_ID as never,
+    accounts: [
+      { address: input.payer as never, role: 3 },
+      { address: input.newAccount.address as never, role: 3, signer: input.newAccount },
+      { address: input.ownerProgram as never, role: 0 },
+    ] as never,
+    data,
+  } as never as Instruction
+}
+
+/** Token InitializeAccount3 (enum 18): owner 32B, accounts [account, mint, owner]. */
+export function buildInitializeAccount3Instruction(input: {
+  account: string
+  mint: string
+  owner: string
+}): Instruction {
+  const data = new Uint8Array(1 + 32)
+  data[0] = 18
+  data.set(getAddressEncoder().encode(input.owner as never), 1)
+  return {
+    programAddress: TOKEN_PROGRAM_ID as never,
+    accounts: [
+      { address: input.account as never, role: 1 },
+      { address: input.mint as never, role: 0 },
+      { address: input.owner as never, role: 0 },
+    ],
+    data,
+  } as never as Instruction
+}
+
+/** Token CloseAccount (enum 9): rent returns to destination; authority = owner. */
+export function buildCloseAccountInstruction(input: {
+  account: string
+  destination: string
+  owner: string
+}): Instruction {
+  return {
+    programAddress: TOKEN_PROGRAM_ID as never,
+    accounts: [
+      { address: input.account as never, role: 1 },
+      { address: input.destination as never, role: 1 },
+      { address: input.owner as never, role: 2 },
+    ],
+    data: u8.encode(9),
+  } as never as Instruction
 }
 
 /** SPL associated token account address = PDA over [owner, tokenProgram, mint]. */

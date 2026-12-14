@@ -345,7 +345,7 @@ async function main(): Promise<void> {
   if (!safeTargetMintAddress) {
     const safeTargetMint = await generateKeyPairSigner()
     safeTargetMintAddress = safeTargetMint.address
-    const rentMint = await rpc.getMinimumBalanceForRentExemption(82).send()
+    const rentMint = await rpc.getMinimumBalanceForRentExemption(82n).send()
     const payerTargetAta = (await findAtaAddress(payerAddress, safeTargetMintAddress))[0]
     const sigT = await send([
       getCreateAccountInstructionRaw({ newAccount: safeTargetMint, payer: payerAddress, space: 82, lamports: rentMint, ownerProgram: TOKEN_PROGRAM_ID }),
