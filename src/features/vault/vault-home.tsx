@@ -23,6 +23,7 @@ import { cssColorToRgba } from '../../utils/css-color'
 import { useQuotePriceUsd } from './use-quote-price'
 import { VaultHero } from './vault-hero'
 import { useVaultQuery } from './use-vault-query'
+import { useVaultProgram } from './use-vault-program'
 import { configureWidget, isWidgetModuleAvailable } from '../../../modules/widget-config'
 import { proxyBaseUrl, ProxyNotConfiguredError } from '../../api/proxyClient'
 import { useSeekerCheck } from '../seeker/use-seeker-check'
@@ -199,9 +200,60 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
             <Button variant="secondary" label="Refresh" onPress={refresh} />
           </View>
 
+          {/* Zero-balance vault: the agent (and the guarded swap) have nothing
+              to trade — fund it in two owner-signed txs. */}
+          {vault?.exists && vault.quoteRaw === 0n ? <VaultFundCard /> : null}
+
           <Attribution className="pb-2" />
         </View>
       </ScrollView>
     </View>
+  )
+}
+
+/** Fund card for an armed-but-empty vault: capped faucet airdrop → deposit. */
+function VaultFundCard() {
+  const { fundDemoTokensMutation, depositMutation } = useVaultProgram()
+  const funded = fundDemoTokensMutation.isPending || depositMutation.isPending
+  return (
+    <Card className="mb-3">
+      <Text className="text-sm font-body text-foreground">Fund the vault</Text>
+      <Text className="mt-1 text-xs font-body text-muted-foreground">
+        The vault holds 0 quote tokens. Two owner-signed transactions: a capped devnet faucet airdrop to your wallet,
+        then a deposit into the vault-owned account.
+      </Text>
+      <Button
+        label={funded ? 'Funding vault…' : 'Airdrop + deposit 10.00'}
+        loading={funded}
+        className="mt-3 w-full"
+        onPress={() => {
+          void haptics.medium()
+          void (async () => {
+            try {
+              await fundDemoTokensMutation.mutateAsync(100_000_000n)
+              await depositMutation.mutateAsync(10_000_000n)
+            } catch (error) {
+              console.error('vault fund failed:', error instanceof Error ? error.message : error)
+            }
+          })()
+        }}
+      />
+      {fundDemoTokensMutation.isError || depositMutation.isError ? (
+        <ErrorState
+          error={fundDemoTokensMutation.error ?? depositMutation.error}
+          onRetry={() => {
+            void (async () => {
+              try {
+                if (fundDemoTokensMutation.isError) await fundDemoTokensMutation.mutateAsync(100_000_000n)
+                if (depositMutation.isError) await depositMutation.mutateAsync(10_000_000n)
+              } catch (error) {
+                throw error instanceof Error ? error : new Error(String(error))
+              }
+            })().catch(() => undefined)
+          }}
+          className="mt-3"
+        />
+      ) : null}
+    </Card>
   )
 }

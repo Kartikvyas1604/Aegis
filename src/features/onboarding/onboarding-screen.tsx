@@ -304,18 +304,73 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
               </>
             ) : vaultQuery.data?.exists ? (
               <>
-                <Text className="mt-2 text-xs font-body text-success">
-                  Vault deployed and funded — the firewall is armed. Every agent trade now passes your policy and
-                  blocks wake this phone for a fingerprint verdict.
-                </Text>
-                <Button
-                  label="Enter AEGIS"
-                  className="mt-3 w-full"
-                  onPress={() => {
-                    void haptics.medium()
-                    onDone()
-                  }}
-                />
+                {(() => {
+                  const raw = vaultQuery.data?.quoteRaw ?? null
+                  const funded = raw != null && raw > 0n
+                  return (
+                    <>
+                      <Text className="mt-2 text-xs font-body text-success">
+                        Vault deployed — the firewall is armed. Every agent trade now passes your policy and blocks wake
+                        this phone for a fingerprint verdict.
+                      </Text>
+                      {!funded ? (
+                        <>
+                          <Text className="mt-2 text-xs font-body text-warning">
+                            The vault holds 0 quote tokens — fund it so the agent (and your 1-tap guarded swap) has
+                            something to trade.
+                          </Text>
+                          <Button
+                            label={
+                              fundDemoTokensMutation.isPending || depositMutation.isPending
+                                ? 'Funding vault…'
+                                : 'Fund vault (airdrop + deposit)'
+                            }
+                            loading={fundDemoTokensMutation.isPending || depositMutation.isPending}
+                            className="mt-3 w-full"
+                            onPress={() => {
+                              void haptics.medium()
+                              void (async () => {
+                                try {
+                                  await fundDemoTokensMutation.mutateAsync(100_000_000n)
+                                  await depositMutation.mutateAsync(10_000_000n)
+                                  void haptics.notify('success')
+                                  onDone()
+                                } catch (error) {
+                                  console.error('vault fund failed:', error instanceof Error ? error.message : error)
+                                }
+                              })()
+                            }}
+                          />
+                          {fundDemoTokensMutation.isError || depositMutation.isError ? (
+                            <ErrorState
+                              error={fundDemoTokensMutation.error ?? depositMutation.error}
+                              onRetry={() => {
+                                void (async () => {
+                                  try {
+                                    if (fundDemoTokensMutation.isError) await fundDemoTokensMutation.mutateAsync(100_000_000n)
+                                    if (depositMutation.isError) await depositMutation.mutateAsync(10_000_000n)
+                                  } catch (error) {
+                                    throw error instanceof Error ? error : new Error(String(error))
+                                  }
+                                })().catch(() => undefined)
+                              }}
+                              className="mt-3"
+                            />
+                          ) : null}
+                        </>
+                      ) : null}
+                      <Button
+                        label={funded ? 'Enter AEGIS' : 'Enter AEGIS (fund later)'}
+                        variant={funded ? undefined : 'secondary'}
+                        className="mt-3 w-full"
+                        onPress={() => {
+                          void haptics.medium()
+                          onDone()
+                        }}
+                      />
+                    </>
+                  )
+                })()}
               </>
             ) : balanceQuery.data === 0n ? (
               <>
