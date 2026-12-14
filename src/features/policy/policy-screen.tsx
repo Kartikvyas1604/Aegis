@@ -1,7 +1,7 @@
 import Slider from '@react-native-community/slider'
 import { useState } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
-import { Switch, ScrollView, Text, TextInput, View } from 'react-native'
+import { ScrollView, Text, TextInput, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 import { TokenIntelCard } from './token-intel-card'
 import { ShieldCheck } from 'lucide-react-native'
@@ -9,6 +9,7 @@ import { isValidMint, useTokenRisk } from './use-token-risk'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { ErrorState } from '../../components/ui/states'
+import { Toggle } from '../../components/ui/toggle'
 import { useVaultProgram } from '../vault/use-vault-program'
 import { useVaultQuery } from '../vault/use-vault-query'
 import { useWallet } from '../wallet/use-wallet'
@@ -290,16 +291,12 @@ export function PolicyScreen() {
                 description="Mint authority still active — supply can be printed"
                 value={draft.blockMintable}
                 onChange={(v: boolean) => setDraftOverride((d) => ({ ...(d ?? {}), blockMintable: v }))}
-                trackColor={{ false: trackColor, true: primaryColor }}
-                thumbColor={paperColor}
               />
               <PolicyToggleRow
                 label="Block freezable tokens"
                 description="Freeze authority still active — funds can be frozen"
                 value={draft.blockFreezable}
                 onChange={(v: boolean) => setDraftOverride((d) => ({ ...(d ?? {}), blockFreezable: v }))}
-                trackColor={{ false: trackColor, true: primaryColor }}
-                thumbColor={paperColor}
               />
             </View>
 
@@ -397,27 +394,16 @@ interface PolicyToggleRowProps {
   description: string
   value: boolean
   onChange: (value: boolean) => void
-  trackColor: { false: string; true: string }
-  thumbColor: string
 }
 
-function PolicyToggleRow({ label, description, value, onChange, trackColor, thumbColor }: PolicyToggleRowProps) {
+function PolicyToggleRow({ label, description, value, onChange }: PolicyToggleRowProps) {
   return (
-    <View className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-muted p-3">
+    <View className="flex-row items-center justify-between gap-3 rounded-xl border border-border bg-muted p-3">
       <View className="flex-1">
         <Text className="text-sm font-body text-foreground">{label}</Text>
         <Text className="text-xs font-body text-muted-foreground">{description}</Text>
       </View>
-      <Switch
-        value={value}
-        onValueChange={(next) => {
-          void haptics.light()
-          onChange(next)
-        }}
-        trackColor={trackColor}
-        thumbTintColor={thumbColor}
-        accessibilityLabel={label}
-      />
+      <Toggle value={value} onValueChange={onChange} accessibilityLabel={label} />
     </View>
   )
 }
