@@ -44,7 +44,9 @@ export function VaultHero({
   const statusLabel =
     state === 'armed' ? 'Shield armed' : state === 'not-initialized' ? 'Vault not initialized' : 'Program not linked'
 
-  const quoteValue = vault.quoteMint && vault.quoteRaw != null ? Number(vault.quoteRaw) : null
+  /** Real token units — raw onchain amount ÷ 10^decimals (raw units would
+   * display 1M× overstated for a 6-decimal token). */
+  const quoteValue = vault.quoteMint && vault.quoteRaw != null ? Number(vault.quoteRaw) / 10 ** vault.quoteDecimals : null
 
   return (
     <LinearGradient

@@ -25,7 +25,11 @@ export function OhlcvSparkline({ data, width, height, className, showLastDot = t
   const dangerRaw = useCSSVariable('--color-danger')
 
   const geometry = useMemo(() => {
-    const closes = data.map((point) => point.close)
+    // CoinGecko returns newest-first — sort ascending by timestamp or the
+    // chart renders right-to-left (the newest close on the LEFT).
+    const closes = [...data]
+      .sort((a, b) => a.timestamp - b.timestamp)
+      .map((point) => point.close)
     if (closes.length < 2) return null
     const min = Math.min(...closes)
     const max = Math.max(...closes)

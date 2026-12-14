@@ -101,7 +101,12 @@ export function ActivityScreen() {
                 {triggerError ? (
                   <ErrorState error={triggerError} onRetry={() => void trigger('risky')} className="mt-3" />
                 ) : null}
-                {runTrade.isSuccess && !triggerError ? (
+                {runTrade.data != null && runTrade.data.accepted === false ? (
+                  <Text className="mt-2 text-xs font-body text-warning">
+                    Agent worker offline — start it with `pnpm --filter aegis-agent bot`. Nothing was dispatched (the
+                    proxy says so honestly).
+                  </Text>
+                ) : runTrade.isSuccess && !triggerError ? (
                   <Text className="mt-2 text-xs font-body text-success">
                     Agent dispatched. Watch this feed — proof lands here and on Explorer.
                   </Text>

@@ -17,6 +17,7 @@ import { Button } from './ui/button'
 import { FormattedNumber } from './ui/formatted-number'
 import { ErrorState } from './ui/states'
 import { SHEET_SPRING } from '../theme/tokens'
+import { useNetwork } from '../features/network/use-network'
 import type { CoSignChallenge } from '../api/types'
 import { cn } from '../utils/cn'
 import { cssColorToRgba } from '../utils/css-color'
@@ -44,6 +45,7 @@ export interface CoSignModalProps {
   onApprove: () => void
   onReject: () => void
   onDismiss: () => void
+  /** Optional override; defaults to the cluster-aware Explorer URL. */
   explorerBase?: string
 }
 
@@ -60,8 +62,11 @@ export function CoSignModal({
   onApprove,
   onReject,
   onDismiss,
-  explorerBase = 'https://explorer.solana.com',
+  explorerBase,
 }: CoSignModalProps) {
+  // Cluster-aware Explorer: devnet txs need ?cluster=devnet or the link 404s
+  // on the judge's browser. A custom explorerBase prop still wins.
+  const { getExplorerUrl } = useNetwork()
   const hardwareColor = cssColorToRgba(String(useCSSVariable('--color-hardware') ?? ''))
   const dangerColor = cssColorToRgba(String(useCSSVariable('--color-danger') ?? ''))
   const decimals = useMintDecimals(challenge.targetMint)
@@ -174,7 +179,7 @@ export function CoSignModal({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Open the failed transaction in Solana Explorer"
-                  onPress={() => void openURL(`${explorerBase}/tx/${challenge.failedTxSig}`)}
+                  onPress={() => void openURL(explorerBase ?? getExplorerUrl(`tx/${challenge.failedTxSig}`))}
                   className="mt-2 min-h-11 flex-row items-center gap-1 active:opacity-70"
                 >
                   <ShieldX size={13} color={dangerColor} aria-hidden />

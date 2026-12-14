@@ -80,9 +80,13 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
   const canPrice = programConfigured && quoteMint != null && !!vault?.exists && vault.quoteRaw != null
   const quotePriceQuery = useQuotePriceUsd(quoteMintStr, canPrice)
 
-  /** Live CoinGecko USD value of the vault quote balance via aegis-proxy. */
+  /** Live CoinGecko USD value of the vault quote balance via aegis-proxy.
+   * Raw units → real units (÷ 10^decimals) BEFORE pricing — raw * price is
+   * a million-fold overstatement for 6-decimal tokens. */
   const vaultUsd =
-    quotePriceQuery.data != null && vault?.quoteRaw != null ? quotePriceQuery.data * Number(vault.quoteRaw) : null
+    quotePriceQuery.data != null && vault?.quoteRaw != null
+      ? quotePriceQuery.data * (Number(vault.quoteRaw) / 10 ** vault.quoteDecimals)
+      : null
 
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
 

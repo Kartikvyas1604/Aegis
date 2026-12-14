@@ -11,6 +11,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets()
   return (
     <View className="flex-1 bg-background">
+      {/* Top inset is applied once at the root (see _layout). */}
       <View className="flex-1">{children}</View>
       <View style={{ paddingBottom: insets.bottom }}>
         <AppTabBar />

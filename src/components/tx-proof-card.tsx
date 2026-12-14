@@ -4,6 +4,8 @@ import { Pressable, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 import type { ActivityEvent } from '../api/types'
 import { SEVERITY } from '../theme/tokens'
+import { isPreflightPlaceholderSig } from './co-sign-modal'
+import { useNetwork } from '../features/network/use-network'
 import { cn } from '../utils/cn'
 import { cssColorToRgba } from '../utils/css-color'
 import { formatRelativeTime, truncateAddress } from '../utils/format'
@@ -28,9 +30,10 @@ const MODE_LABEL: Record<ActivityEvent['mode'], string> = {
  * co-signed (spec §5B4).
  */
 export function TxProofCard({ event, onPress, className }: TxProofCardProps) {
+  const { getExplorerUrl } = useNetwork()
+  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
   const successColor = cssColorToRgba(String(useCSSVariable('--color-success') ?? ''))
   const dangerColor = cssColorToRgba(String(useCSSVariable('--color-danger') ?? ''))
-  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
 
   const severity =
     event.mode === 'blocked' ? SEVERITY.blocked : event.mode === 'cosigned' ? SEVERITY.hardware : SEVERITY.safe
@@ -82,8 +85,10 @@ export function TxProofCard({ event, onPress, className }: TxProofCardProps) {
       accessibilityLabel={`${MODE_LABEL[event.mode]} transaction ${truncateAddress(event.txSig, 6)}, ${event.status}. Open in Solana Explorer.`}
       onPress={() => {
         onPress?.()
-        // Spec §5B4: every proof opens the real Explorer/Solscan.
-        void openURL(`https://explorer.solana.com/tx/${event.txSig}`)
+        // Spec §5B4: every proof opens the real Explorer/Solscan (cluster
+        // param rides along so devnet txs resolve), but never a placeholder.
+        if (!event.txSig || isPreflightPlaceholderSig(event.txSig)) return
+        void openURL(getExplorerUrl(`tx/${event.txSig}`))
       }}
       className={cn(
         'min-h-11 rounded-xl border border-border bg-card p-3.5 focus:outline-2 focus:outline-ring active:bg-accent',

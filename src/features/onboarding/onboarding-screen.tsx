@@ -1,7 +1,7 @@
 import { openURL } from 'expo-linking'
 import { Check, Fingerprint, Shield, Wallet } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { Platform, Text, View } from 'react-native'
+import { Platform, ScrollView, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 import { useNetwork } from '../network/use-network'
 import { useWallet } from '../wallet/use-wallet'
@@ -36,7 +36,7 @@ const STEPS: { id: Step; label: string }[] = [
 /** Immutable hourly hard cap (raw quote units) — owner-set at initialization. */
 const HARD_CAP_QUOTE_PER_HOUR = 5_000_000n
 const MAX_AUTONOMOUS_USD_PER_HOUR_E6 = 50_000_000n // $50.00
-const MIN_POOL_LIQUIDITY_USD_E6 = 1_000_000n // $1.00
+const MIN_POOL_LIQUIDITY_USD_E6 = 10_000_000_000n // $10,000 — the Policy screen's recommended baseline
 const MAX_TOP10_HOLDER_BPS = 8_000 // 80%
 
 /**
@@ -159,7 +159,8 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
         </Text>
       </View>
 
-      <View className="px-4 pb-6 pt-4">
+      <ScrollView showsVerticalScrollIndicator={false} className="flex-1" contentContainerStyle={{ paddingBottom: 32 }}>
+      <View className="px-4 pt-4">
         {/* Stepper */}
         <View
           className="mb-4 flex-row items-center"
@@ -301,6 +302,21 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
                 </Text>
                 <Button label="Enter the app" variant="secondary" className="mt-3 w-full" onPress={onDone} />
               </>
+            ) : vaultQuery.data?.exists ? (
+              <>
+                <Text className="mt-2 text-xs font-body text-success">
+                  Vault deployed and funded — the firewall is armed. Every agent trade now passes your policy and
+                  blocks wake this phone for a fingerprint verdict.
+                </Text>
+                <Button
+                  label="Enter AEGIS"
+                  className="mt-3 w-full"
+                  onPress={() => {
+                    void haptics.medium()
+                    onDone()
+                  }}
+                />
+              </>
             ) : balanceQuery.data === 0n ? (
               <>
                 <Text className="mt-2 text-xs font-body text-warning">
@@ -354,15 +370,23 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
                     void haptics.medium()
                     void (async () => {
                       try {
-                        const input = await buildInitializeInput()
-                        // 1. Deploy the vault (PDA + quote ATA).
-                        await initializeMutation.mutateAsync(input)
+                        // Idempotent: skip init when the vault already exists
+                        // (a partially-completed prior run must not die on
+                        // AccountAlreadyInUse).
+                        if (!vaultQuery.data?.exists) {
+                          const input = await buildInitializeInput()
+                          // 1. Deploy the vault (PDA + quote ATA).
+                          await initializeMutation.mutateAsync(input)
+                        }
                         // 2. Fund the owner's quote ATA from the capped
                         //    devnet faucet (real AMM instruction — a fresh
                         //    wallet has zero tokens to deposit).
                         await fundDemoTokensMutation.mutateAsync(100_000_000n)
                         // 3. Deposit into the vault-owned ATA.
                         await depositMutation.mutateAsync(10_000_000n)
+                        // All three settled — straight into the app.
+                        void haptics.notify('success')
+                        onDone()
                       } catch (error) {
                         initializeMutation.reset()
                         throw error
@@ -421,6 +445,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
           </Card>
         ) : null}
       </View>
+      </ScrollView>
     </View>
   )
 }
