@@ -104,7 +104,7 @@ setInterval(() => {
 
 // Identity icon for wallet connect sheets (MWA AppIdentity.icon).
 app.get('/identity-icon.png', (c) => {
-  const iconPath = new URL('../../og-image.png', import.meta.url).pathname
+  const iconPath = new URL('../../assets/images/icon.png', import.meta.url).pathname
   try {
     const icon = readFileSync(iconPath)
     return new Response(new Uint8Array(icon), {
