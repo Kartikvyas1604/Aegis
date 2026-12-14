@@ -139,7 +139,7 @@ export function CoSignModal({
           <ScrollView style={{ flexGrow: 1, flexShrink: 1 }} showsVerticalScrollIndicator={false}>
             {/* (a) What the bot tried — with the real failed Explorer tx */}
             <View className="rounded-xl border border-border bg-muted p-3">
-              <Text className="mb-1 text-xs uppercase tracking-widest text-muted-foreground">The agent tried</Text>
+              <Text className="mb-1 text-[11px] font-medium text-muted-foreground">The agent tried</Text>
               {amountHuman != null ? (
                 <FormattedNumber
                   value={amountHuman}
@@ -187,7 +187,7 @@ export function CoSignModal({
 
             {/* (b) Why Solana blocked it — live CoinGecko red flags */}
             <View className="mt-3 rounded-xl border border-border bg-muted p-3">
-              <Text className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">Why it was blocked</Text>
+              <Text className="mb-2 text-[11px] font-medium text-muted-foreground">Why it was blocked</Text>
               <View className="flex-row flex-wrap gap-1.5">
                 <RiskBadge kind="level" level={challenge.riskReport.level} />
                 {flags.mintable ? <RiskBadge kind="mint" active /> : null}
@@ -204,7 +204,7 @@ export function CoSignModal({
 
             {/* (c) Live expiry countdown */}
             <View className="mt-3 flex-row items-baseline justify-between rounded-xl border border-border bg-muted p-3">
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Expires in</Text>
+              <Text className="text-[11px] font-medium text-muted-foreground">Expires in</Text>
               <Text
                 className={cn('font-mono text-2xl', urgent ? 'text-danger' : 'text-foreground')}
                 style={{ fontVariant: ['tabular-nums'] }}

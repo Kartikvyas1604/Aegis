@@ -9,5 +9,5 @@ export interface CardProps {
 
 /** The single card surface: `bg-card` + hairline `border-border` + 12px radius. */
 export function Card({ children, className }: CardProps) {
-  return <View className={cn('rounded-xl border border-border bg-card p-4', className)}>{children}</View>
+  return <View className={cn('rounded-2xl border border-border bg-card p-4', className)}>{children}</View>
 }

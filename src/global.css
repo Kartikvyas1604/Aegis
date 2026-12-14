@@ -15,77 +15,77 @@
     @variant dark {
       /* surfaces — elevation is felt, not saturated */
       --color-background: #000000;
-      --color-card: #0A010F;
-      --color-popover: #0E0115;
-      --color-muted: #06010A;
+      --color-card: #0a010f;
+      --color-popover: #0e0115;
+      --color-muted: #06010a;
       --color-secondary: #120218;
-      --color-accent: #17011F;
-      --color-input: #07010B;
+      --color-accent: #17011f;
+      --color-input: #07010b;
       --color-border: #363636;
 
       /* text */
-      --color-foreground: #F5F2FA;
-      --color-card-foreground: #F5F2FA;
-      --color-popover-foreground: #F5F2FA;
-      --color-secondary-foreground: #F5F2FA;
-      --color-muted-foreground: #9B8FAD;
-      --color-accent-foreground: #F5F2FA;
+      --color-foreground: #f5f2fa;
+      --color-card-foreground: #f5f2fa;
+      --color-popover-foreground: #f5f2fa;
+      --color-secondary-foreground: #f5f2fa;
+      --color-muted-foreground: #9b8fad;
+      --color-accent-foreground: #f5f2fa;
 
       /* brand + states */
-      --color-primary: #A855F7;
-      --color-primary-foreground: #0D0013;
-      --color-primary-strong: #8E05C2;
-      --color-ring: #A855F7;
-      --color-success: #4ADE80;
-      --color-warning: #FBBF24;
-      --color-danger: #F87171;
-      --color-destructive: #DC2626;
-      --color-destructive-foreground: #FFFFFF;
+      --color-primary: #a855f7;
+      --color-primary-foreground: #0d0013;
+      --color-primary-strong: #8e05c2;
+      --color-ring: #a855f7;
+      --color-success: #4ade80;
+      --color-warning: #fbbf24;
+      --color-danger: #f87171;
+      --color-destructive: #dc2626;
+      --color-destructive-foreground: #ffffff;
 
       /* gradient stops (RN renders these via expo-linear-gradient) */
-      --color-glow: #1C032B;
-      --color-accent-b: #C084FC;
+      --color-glow: #1c032b;
+      --color-accent-b: #c084fc;
 
       /* hardware secp256r1 signature events (spec v2.1 §5A) */
-      --color-hardware: #C084FC;
+      --color-hardware: #c084fc;
     }
 
     @variant light {
       /* surfaces */
-      --color-background: #F7F4FC;
-      --color-card: #FFFFFF;
-      --color-popover: #FFFFFF;
-      --color-muted: #EDE8F5;
-      --color-secondary: #F1EAF9;
-      --color-accent: #EBDCF6;
-      --color-input: #FFFFFF;
-      --color-border: #C4BDD1;
+      --color-background: #f7f4fc;
+      --color-card: #ffffff;
+      --color-popover: #ffffff;
+      --color-muted: #ede8f5;
+      --color-secondary: #f1eaf9;
+      --color-accent: #ebdcf6;
+      --color-input: #ffffff;
+      --color-border: #c4bdd1;
 
       /* text */
-      --color-foreground: #1B1024;
-      --color-card-foreground: #1B1024;
-      --color-popover-foreground: #1B1024;
-      --color-secondary-foreground: #1B1024;
-      --color-muted-foreground: #5D5470;
-      --color-accent-foreground: #1B1024;
+      --color-foreground: #1b1024;
+      --color-card-foreground: #1b1024;
+      --color-popover-foreground: #1b1024;
+      --color-secondary-foreground: #1b1024;
+      --color-muted-foreground: #5d5470;
+      --color-accent-foreground: #1b1024;
 
       /* brand + states */
-      --color-primary: #7A0AA8;
-      --color-primary-foreground: #FFFFFF;
-      --color-primary-strong: #8E05C2;
-      --color-ring: #7A0AA8;
-      --color-success: #15803D;
-      --color-warning: #A16207;
-      --color-danger: #C0292F;
-      --color-destructive: #C62828;
-      --color-destructive-foreground: #FFFFFF;
+      --color-primary: #7a0aa8;
+      --color-primary-foreground: #ffffff;
+      --color-primary-strong: #8e05c2;
+      --color-ring: #7a0aa8;
+      --color-success: #15803d;
+      --color-warning: #a16207;
+      --color-danger: #c0292f;
+      --color-destructive: #c62828;
+      --color-destructive-foreground: #ffffff;
 
       /* gradient stops (RN renders these via expo-linear-gradient) */
-      --color-glow: #EFE7F8;
-      --color-accent-b: #9D2FD9;
+      --color-glow: #efe7f8;
+      --color-accent-b: #9d2fd9;
 
       /* hardware secp256r1 signature events (spec v2.1 §5A) */
-      --color-hardware: #8E05C2;
+      --color-hardware: #8e05c2;
     }
   }
 }
@@ -110,6 +110,6 @@
  * one ambient backdrop glow + one accent shimmer. Nothing else gets gradients.
  */
 @theme static {
-  --gradient-bg: linear-gradient(180deg, #1C032B 0%, #000000 55%);
-  --gradient-accent: linear-gradient(135deg, #8E05C2 0%, #C084FC 100%);
+  --gradient-bg: linear-gradient(180deg, #1c032b 0%, #000000 55%);
+  --gradient-accent: linear-gradient(135deg, #8e05c2 0%, #c084fc 100%);
 }

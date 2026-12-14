@@ -176,7 +176,7 @@ export function PolicyScreen() {
         <View className="px-4">
           {/* Scanner */}
           <Card className="mb-3">
-            <Text className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">CoinGecko risk scanner</Text>
+            <Text className="mb-2 text-[11px] font-medium text-muted-foreground">CoinGecko risk scanner</Text>
             <View className="flex-row gap-2">
               <TextInput
                 value={input}
@@ -253,7 +253,7 @@ export function PolicyScreen() {
 
           {/* Policy controls */}
           <Card className="mb-3">
-            <Text className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">Autonomous guardrails</Text>
+            <Text className="mb-3 text-[11px] font-medium text-muted-foreground">Autonomous guardrails</Text>
 
             <PolicySliderRow
               label="Max autonomous per hour"
@@ -369,7 +369,7 @@ function PolicySliderRow({ label, value, format, min, max, step, onChange }: Pol
   return (
     <View className="mb-3" accessibilityLabel={`${label}: ${format(value)}`}>
       <View className="mb-1 flex-row items-baseline justify-between">
-        <Text className="text-xs uppercase tracking-widest text-muted-foreground">{label}</Text>
+        <Text className="text-[11px] font-medium text-muted-foreground">{label}</Text>
         <Text className="font-mono text-sm text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
           {format(value)}
         </Text>

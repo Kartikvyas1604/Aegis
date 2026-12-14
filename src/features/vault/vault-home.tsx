@@ -152,7 +152,7 @@ export function VaultHome({ onOpenPolicy, onOpenActivity }: VaultHomeProps) {
           {/* Wallet balance */}
           <Card className="mb-3">
             <View className="flex-row items-baseline justify-between">
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Wallet balance</Text>
+              <Text className="text-[11px] font-medium text-muted-foreground">Wallet balance</Text>
               {balanceQuery.isFetching ? <RefreshCw size={12} color={mutedColor} aria-hidden /> : null}
             </View>
             {balanceQuery.isPending ? (

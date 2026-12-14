@@ -40,7 +40,7 @@ export function Skeleton({ className, accessibilityLabel = 'Loading' }: Skeleton
   return (
     <Animated.View
       style={reduceMotion ? { opacity: 0.6 } : { opacity }}
-      className={cn('rounded-lg bg-muted', className)}
+      className={cn('rounded-xl bg-muted', className)}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="text"
     />

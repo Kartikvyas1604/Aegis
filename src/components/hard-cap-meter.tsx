@@ -41,7 +41,7 @@ export function HardCapMeter({ value, max, symbol, className }: HardCapMeterProp
       accessibilityLabel={`Hourly hard cap meter: ${value} of ${max} ${symbol}`}
     >
       <View className="mb-1.5 flex-row items-baseline justify-between">
-        <Text className="text-xs uppercase tracking-widest text-muted-foreground">Hard cap · hourly</Text>
+        <Text className="text-[11px] font-medium text-muted-foreground">Hard cap · hourly</Text>
         <Text className="font-mono text-xs text-foreground" style={{ fontVariant: [...TABULAR_NUMS] }}>
           {value.toFixed(2)} / {max.toFixed(2)} {symbol}
         </Text>

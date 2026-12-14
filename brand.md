@@ -2,95 +2,100 @@
 
 Non-custodial, hardware-enclave (`secp256r1`) transaction firewall for Solana wallets and autonomous AI trading agents, dynamically gated by live CoinGecko Analyst data.
 
-_Palette re-specified by the user on 2026-12-14 (Ember Slate). Typography from the 2026-12-09 brand pass. Update via re-running `brand-design` or editing this file + `src/global.css` together._
+_Palette re-specified by the user on 2026-12-14 (Void Violet). Typography from the 2026-12-09 brand pass. Update via re-running `brand-design` or editing this file + `src/global.css` together._
 
-## Palette — Ember Slate
+## Palette — Void Violet
 
-**Vibe:** security console — dark slate surfaces, one disciplined ember accent.
-**Category:** defi / security · **Mood:** serious + technical
-**Seeds (user-specified):** `#222831` ink · `#393E46` slate · `#FD7014` ember · `#EEEEEE` paper
+**Vibe:** premium consumer wallet-security — Phantom-style restraint; violet spent only on intent.
+**Category:** defi / security · **Mood:** serious + technical, mobile-first, dark-native
+**Seeds (user-specified):** `#000000` void · `#3E065F` deep · `#700B97` mid · `#8E05C2` bright
+
+Direction (design-taste): *Soft Consumer structure × Warm-Monochrome restraint, dark-native, with a violet gradient signature* (Gradient Trust principle — the gradient is THE brand element, used strategically, never scattered). Pure `#000000` is a **deliberate, user-specified brand token**; every other surface is a low-weight blend of the seeds so elevation is felt, not saturated.
 
 ### Color roles (the logic)
 
 | Color | Role | Rule |
 |---|---|---|
-| `#222831` ink | Canvas: `background` (dark) · `foreground` (light) | Everything recedes onto it; never used as a fill on top of cards |
-| `#393E46` slate | Elevation: `card`, `popover`, `input`, `border` family | The only elevated surface tone; depth comes from this, not shadows |
-| `#FD7014` ember | THE accent: `primary`, `ring`, active states | Used with discipline — primary CTAs, focus ring, active tab, armed states. Never a full-screen fill, never behind body text |
-| `#EEEEEE` paper | Text: `foreground` (dark) · canvas (light) | Text is paper-on-ink; in light mode the roles flip |
+| `#000000` void | Canvas (dark) | The hero canvas; all surfaces are near-black violet blends above it |
+| `#3E065F` deep | Elevation tint + halo | Cards/popovers are ≤22% blends of it; the logo halo; never a full fill |
+| `#700B97` mid | Gradient anchor, pressed states | Bottom stop of the brand gradient; never used as text |
+| `#8E05C2` bright | CTA fill (`primary-strong`) + brand gradient top | Buttons/CTAs only — always with a white label (7.1:1); never body-text |
+| `#A855F7` (derived) | Accent text: `primary`, `ring`, links, active tab | 5.3:1 on void — the only violet allowed as small text |
 
-Semantic states are tuned per theme so every pair passes AA on its canvas: success `#3DD47F`/`#0E7A45`, warning `#F5B23F`/`#8A5A00`, danger `#FF6B6B`/`#C0292F`, destructive solid `#D93843`/`#C62828` (white labels). Hardware `secp256r1` events keep the violet token (`#A78BFA`/`#6D4AD6`, spec §5A).
+Semantic states tuned per canvas: success `#4ADE80`/`#15803D`, warning `#FBBF24`/`#A16207`, danger `#F87171`/`#C0292F`, destructive solid `#DC2626`/`#C62828` (white labels). Hardware `secp256r1` events use the bright violet family (`#C084FC`/`#8E05C2`) — inside the brand now, distinguished by tone.
 
 ### Seeds
 
 | Role | Dark (hero mode) | Light |
 |---|---|---|
-| background | `#222831` | `#EEEEEE` |
-| card (elevated) | `#393E46` | `#FFFFFF` |
-| primary | `#FD7014` | `#A4490D` (ember, darkened for text contrast) |
-| primary-foreground | `#222831` (ink label on ember) | `#FFFFFF` |
-| foreground | `#EEEEEE` | `#222831` |
+| background | `#000000` | `#F7F4FC` |
+| card (elevated) | `#0A010F` (void×deep 16%) | `#FFFFFF` |
+| primary (accent text) | `#A855F7` | `#7A0AA8` |
+| primary-strong (CTA fill) | `#8E05C2` | `#8E05C2` |
+| foreground | `#F5F2FA` | `#1B1024` |
 
 ### Tokens (applied to `src/global.css` via uniwind `@layer theme` / `@variant`)
 
-Utilities are generated straight from the variables: `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-success`, `text-danger`, `ring-ring`, etc. Backups: `src/global.css.chromium.bak` (previous brand).
+Utilities are generated straight from the variables: `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary-strong`, `text-primary`, `text-success`, `text-danger`, `ring-ring`, etc.
 
 **Dark mode (hero):**
 
 ```css
---color-background: #222831;
---color-card: #393E46;
---color-popover: #454A51;
---color-muted: #2E333C;
---color-secondary: #434144;
---color-accent: #514440;
---color-input: #2E333C;
---color-border: #3F444B;
---color-foreground: #EEEEEE;
---color-muted-foreground: #A8B0BB;
---color-primary: #FD7014;
---color-primary-foreground: #222831;
---color-ring: #FD7014;
---color-success: #3DD47F;
---color-warning: #F5B23F;
---color-danger: #FF6B6B;
---color-destructive: #D93843;
---color-hardware: #A78BFA;
+--color-background: #000000;
+--color-card: #0A010F;
+--color-popover: #0E0115;
+--color-muted: #06010A;
+--color-secondary: #120218;
+--color-accent: #17011F;
+--color-input: #07010B;
+--color-border: #363636;
+--color-foreground: #F5F2FA;
+--color-muted-foreground: #9B8FAD;
+--color-primary: #A855F7;
+--color-primary-foreground: #0D0013;
+--color-primary-strong: #8E05C2;
+--color-ring: #A855F7;
+--color-success: #4ADE80;
+--color-warning: #FBBF24;
+--color-danger: #F87171;
+--color-destructive: #DC2626;
+--color-hardware: #C084FC;
 ```
 
 **Light mode:**
 
 ```css
---color-background: #EEEEEE;
+--color-background: #F7F4FC;
 --color-card: #FFFFFF;
 --color-popover: #FFFFFF;
---color-muted: #E4E5E3;
---color-secondary: #EFE9E5;
---color-accent: #EFE4DD;
---color-input: #E3E3E4;
---color-border: #AEB0B3;
---color-foreground: #222831;
---color-muted-foreground: #4A5058;
---color-primary: #A4490D;
+--color-muted: #EDE8F5;
+--color-secondary: #F1EAF9;
+--color-accent: #EBDCF6;
+--color-input: #FFFFFF;
+--color-border: #C4BDD1;
+--color-foreground: #1B1024;
+--color-muted-foreground: #5D5470;
+--color-primary: #7A0AA8;
 --color-primary-foreground: #FFFFFF;
---color-ring: #A4490D;
---color-success: #0E7A45;
---color-warning: #8A5A00;
+--color-primary-strong: #8E05C2;
+--color-ring: #7A0AA8;
+--color-success: #15803D;
+--color-warning: #A16207;
 --color-danger: #C0292F;
 --color-destructive: #C62828;
---color-hardware: #6D4AD6;
+--color-hardware: #8E05C2;
 ```
 
 ### Contrast check (WCAG AA verified)
 
 | Pair | Dark | Light |
 |---|---|---|
-| foreground / background | 12.78:1 ✓ | 12.78:1 ✓ |
-| muted-foreground / background | 6.78:1 ✓ | 7.02:1 ✓ |
-| primary / background | 5.30:1 ✓ | 5.25:1 ✓ (text-safe ≥4.5) |
-| primary-foreground / primary | 5.30:1 ✓ | 5.94:1 ✓ |
-| border / background | 1.51:1 ✓ | 1.94:1 ✓ |
-| success / warning / danger text on background | 7.6 / 8.0 / 5.4:1 ✓ | all ≥4.5:1 ✓ |
+| foreground / background | 18.96:1 ✓ | 16.84:1 ✓ |
+| muted-foreground / background | 6.93:1 ✓ | 6.50:1 ✓ |
+| primary / background | 5.31:1 ✓ | 7.92:1 ✓ |
+| primary-foreground / primary-strong (CTA label) | 7.14:1 ✓ (white on #8E05C2) | 7.12:1 ✓ |
+| border / background | 1.74:1 ✓ | 1.67:1 ✓ |
+| success / warning / danger on background | all ≥4.5:1 ✓ | all ≥4.5:1 ✓ |
 
 ## Typography — Inter + JetBrains Mono (professional pass, 2026-12-14)
 
@@ -104,7 +109,7 @@ The earlier decorative pairing (Caesar Dressing + Xanh Mono) was retired at the 
 
 ### Logo
 
-The wordmark is now a designed lockup — `AegisLogo` (`src/components/brand/aegis-logo.tsx`): an **ember shield with an "A" negative on the ink rounded-square** (`AegisMark`, pure SVG, fixed brand colors identical in both themes) beside "AEGIS" set in Inter bold with wide tracking. The same geometry ships as the app icon (`assets/images/icon.svg` → `icon.png`, wired in `app.json` with a `#222831` adaptive-icon background). Don't re-typeset the wordmark in other fonts — use the lockup component.
+The wordmark is now a designed lockup — `AegisLogo` (`src/components/brand/aegis-logo.tsx`): an **angular "A" monogram** (two gradient legs + crossbar + center ward tick) over a deep-violet halo on the void-black rounded square (`AegisMark`, pure SVG, fixed brand colors identical in both themes) beside "AEGIS" set in Inter bold with wide tracking. The same geometry ships as the app icon (`assets/images/icon.svg` → `icon.png`, wired in `app.json` with a `#000000` adaptive-icon background). Don't re-typeset the wordmark in other fonts — use the lockup component.
 
 ### Type scale (recommended)
 
@@ -119,29 +124,29 @@ The wordmark is now a designed lockup — `AegisLogo` (`src/components/brand/aeg
 | Small / caption | `text-xs text-muted-foreground font-body` | Meta, timestamps, attribution |
 | Data | `font-mono tabular-nums` | Balances, prices, bps, signatures |
 
-## Gradients (restrained — technical mood)
+## Gradients (the violet signature — Gradient Trust principle)
 
-Two gradients derived from Ember Slate. On native, render with `expo-linear-gradient` using the stop colors `--color-glow` and `--color-accent-b`; on web the strings in `@theme static` apply directly.
+The gradient is THE brand element, used strategically — never scattered. Two gradients only. On native, render with `expo-linear-gradient` using the stop colors `--color-glow` and `--color-accent-b`; on web the strings in `@theme static` apply directly.
 
-### Background gradient (subtle — "ember glow")
-
-```css
---gradient-bg: linear-gradient(135deg, #222831 0%, #342E2F 100%);   /* dark */
---gradient-bg: linear-gradient(135deg, #EEEEEE 0%, #EFE8E3 100%);   /* light */
-```
-
-**Use for:** hero/vault header backdrop, empty-state backdrops.
-**Do not use for:** body text areas, form fields, cards.
-
-### Accent gradient ("ember shimmer")
+### Background gradient (ambient — "void glow")
 
 ```css
---gradient-accent: linear-gradient(to right, #FD7014 0%, #FF8C29 100%);   /* dark */
---gradient-accent: linear-gradient(to right, #A4490D 0%, #D95F0E 100%);   /* light */
+--gradient-bg: linear-gradient(180deg, #1C032B 0%, #000000 55%);   /* dark */
+--gradient-bg: linear-gradient(180deg, #EFE7F8 0%, #F7F4FC 55%);   /* light */
 ```
 
-**Use for:** shield-armed indicator bar, verified states, premium badges.
-**Do not use for:** body text backgrounds, money-CTA buttons (keep money CTAs solid `bg-primary`).
+**Use for:** the vault hero backdrop only.
+**Do not use for:** body text areas, form fields, cards, other screens.
+
+### Accent gradient ("violet shimmer")
+
+```css
+--gradient-accent: linear-gradient(135deg, #8E05C2 0%, #C084FC 100%);   /* dark */
+--gradient-accent: linear-gradient(135deg, #8E05C2 0%, #9D2FD9 100%);   /* light */
+```
+
+**Use for:** shield-armed indicator, verified states, the logo mark itself.
+**Do not use for:** CTA buttons (solid `bg-primary-strong`), body text backgrounds.
 
 Only one of the two gradients per screen.
 
@@ -167,7 +172,7 @@ Hype words (revolutionary, game-changing, unleash, supercharge), emojis, exclama
 - Keep the 4px spacing grid (`gap-2`, `p-4`, `px-6`); radius scale: cards `rounded-xl` (12px), pills `rounded-full`, buttons `rounded-lg` (8px).
 - Use `font-display` only for titles/brand; `font-body`/`font-mono` for everything readable.
 - Set `fontVariant: ['tabular-nums']` on every price, balance, %, and countdown.
-- Spend ember on intent: one primary ember action per view; secondary surfaces stay slate.
+- Spend violet on intent: one primary CTA per view; secondary surfaces stay near-black.
 - Test every component in both themes (`useUniwind` / device appearance).
 - Fire distinct haptics on hardware events (spec §5A): light impact on slider snaps, success notification on tx confirmation, urgent error double-pulse on `COSIGN_REQUIRED`.
 - Show skeletons matched to final layout while real CoinGecko/RPC data loads — never layout pop-in.
@@ -176,7 +181,7 @@ Hype words (revolutionary, game-changing, unleash, supercharge), emojis, exclama
 
 - Hardcode colors (`#393E46`, `rgb(...)`) in component files — fix the token in `src/global.css` once.
 - Put body text on `--gradient-accent`; gradients fight text contrast.
-- Use ember as large background fills or behind body copy — it's an accent, not a surface.
+- Use bright violet as large background fills or behind body copy — it's an accent, not a surface.
 - Animate gradients on hover/press.
 - Mix more than one gradient per screen.
 - Use Caesar Dressing for numbers, addresses, or anything data-dense.
@@ -189,4 +194,4 @@ Hype words (revolutionary, game-changing, unleash, supercharge), emojis, exclama
 
 ---
 
-_Last updated: 2026-12-14. Palette: Ember Slate (user seeds #222831 #393E46 #FD7014 #EEEEEE) · Typography: Inter + JetBrains Mono · Gradients: enabled (restrained)._
+_Last updated: 2026-12-14. Palette: Void Violet (user seeds #000000 #3E065F #700B97 #8E05C2) · Typography: Inter + JetBrains Mono · Gradients: enabled (restrained)._

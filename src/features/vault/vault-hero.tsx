@@ -51,7 +51,7 @@ export function VaultHero({
       colors={[cardColor, glowColor]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      className={cn('rounded-xl border border-border bg-card p-4', className)}
+      className={cn('rounded-2xl border border-border bg-card p-5', className)}
     >
       <View className="mb-3 flex-row items-center justify-between">
         <Badge

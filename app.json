@@ -14,7 +14,7 @@
       "package": "com.anonymous.aegis",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
-        "backgroundColor": "#222831"
+        "backgroundColor": "#000000"
       }
     },
     "plugins": [

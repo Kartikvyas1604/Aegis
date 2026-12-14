@@ -30,7 +30,7 @@ export function AppTabBar() {
 
   return (
     <View
-      className="flex-row border-t border-border bg-background px-2 pt-1"
+      className="flex-row border-t border-border bg-background/95 px-3 pt-1.5"
       style={{ paddingBottom: 6 }}
       accessibilityRole="tablist"
     >

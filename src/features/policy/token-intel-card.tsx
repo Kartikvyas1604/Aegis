@@ -83,7 +83,7 @@ export function TokenIntelCard({
 
           <View className="mt-3 flex-row gap-2">
             <View className="flex-1 rounded-lg border border-border bg-muted p-2.5">
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Pool liquidity</Text>
+              <Text className="text-[11px] font-medium text-muted-foreground">Pool liquidity</Text>
               <FormattedNumber
                 value={report.poolLiquidityUsd}
                 type="fiat_value"
@@ -92,7 +92,7 @@ export function TokenIntelCard({
               />
             </View>
             <View className="flex-1 rounded-lg border border-border bg-muted p-2.5">
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Top-10 holders</Text>
+              <Text className="text-[11px] font-medium text-muted-foreground">Top-10 holders</Text>
               <FormattedNumber
                 value={report.top10Bps / 100}
                 type="percent"

@@ -207,7 +207,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
           <Card className="mb-3">
             <View className="mb-2 flex-row items-center gap-2">
               <Wallet size={15} color={primaryColor} aria-hidden />
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Step 1 · Connect</Text>
+              <Text className="text-[11px] font-medium text-muted-foreground">Step 1 · Connect</Text>
             </View>
             <Text className="text-sm font-body text-foreground">Connect with Seeker Wallet (MWA)</Text>
             <Text className="mt-1 text-xs font-body text-muted-foreground">
@@ -247,7 +247,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
           <Card className="mb-3">
             <View className="mb-2 flex-row items-center gap-2">
               <Fingerprint size={15} color={hardwareColor} aria-hidden />
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Step 2 · Hardware</Text>
+              <Text className="text-[11px] font-medium text-muted-foreground">Step 2 · Hardware</Text>
             </View>
             <Text className="text-sm font-body text-foreground">Seeker Genesis Token check</Text>
             <View className="mt-2">
@@ -285,7 +285,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
           <Card className="mb-3">
             <View className="mb-2 flex-row items-center gap-2">
               <Shield size={15} color={primaryColor} aria-hidden />
-              <Text className="text-xs uppercase tracking-widest text-muted-foreground">Step 3 · Vault</Text>
+              <Text className="text-[11px] font-medium text-muted-foreground">Step 3 · Vault</Text>
             </View>
             <Text className="text-sm font-body text-foreground">Deploy & fund your vault</Text>
             {vaultAddress ? (

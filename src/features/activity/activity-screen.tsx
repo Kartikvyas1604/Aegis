@@ -67,7 +67,7 @@ export function ActivityScreen() {
 
           {/* Trigger Live Agent Trade panel */}
           <Card className="mt-3">
-            <Text className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">
+            <Text className="mb-2 text-[11px] font-medium text-muted-foreground">
               Trigger live agent trade
             </Text>
             {!programConfigured ? (

@@ -8,7 +8,7 @@ type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'hardware'
 type Size = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  primary: 'bg-primary text-primary-foreground',
+  primary: 'bg-primary-strong text-primary-foreground',
   secondary: 'border border-border bg-transparent text-foreground',
   danger: 'bg-destructive text-destructive-foreground',
   ghost: 'bg-transparent text-foreground',
@@ -16,7 +16,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
 }
 
 const ACTIVE_CLASSES: Record<Variant, string> = {
-  primary: 'active:bg-primary/80',
+  primary: 'active:bg-primary-strong/88',
   secondary: 'active:bg-muted',
   danger: 'active:bg-destructive/85',
   ghost: 'active:bg-muted',
@@ -63,7 +63,7 @@ export interface ButtonProps {
 }
 
 /**
- * The one button for AEGIS. Solid primary = money CTA; secondary = policy/
+ * The one button for AEGIS. Solid violet = money CTA; secondary = policy/
  * navigation; danger = destructive only; ghost = tertiary rows. Every button
  * is a real Pressable with a 44px-class hit area and an accessibility role.
  */
@@ -92,7 +92,7 @@ export function Button({
       disabled={inactive}
       onPress={onPress}
       className={cn(
-        'flex-row items-center justify-center gap-2 rounded-lg',
+        'flex-row items-center justify-center gap-2 rounded-xl',
         VARIANT_CLASSES[variant],
         ACTIVE_CLASSES[variant],
         SIZE_CLASSES[size],
