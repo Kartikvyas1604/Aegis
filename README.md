@@ -1,5 +1,13 @@
 # AEGIS
 
+<p align="center">
+  <img src="docs/screenshots/vault-home.png" width="270" alt="AEGIS vault home — shield armed, live CoinGecko pricing" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/policy-scanner.png" width="270" alt="CoinGecko risk scanner — live liquidity, holders, security flags, OHLCV" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/onchain-proof.png" width="270" alt="Onchain proof — the blocked agent attempt landed on devnet with the flash-guard instructions" />
+</p>
+
 Non-custodial, hardware-enclave (`secp256r1`) **transaction firewall** for Solana wallets and autonomous AI trading agents — dynamically gated by **CoinGecko Analyst API** live market, liquidity, holder and token-security data.
 
 > Target event: **Long Tail — Seeker Mobile Apps with CoinGecko Data**. Product spec: `agent/AGENTS.md` (v2.1).
@@ -8,19 +16,23 @@ Non-custodial, hardware-enclave (`secp256r1`) **transaction firewall** for Solan
 
 ---
 
-## Judge guide — 4 steps, one device
+## Judge guide — install and watch it work
 
-| Step | Action |
+**The production backend is deployed 24/7 on Railway** — no laptop, tunnel or setup required:
+
+| Component | URL |
 |---|---|
-| 1 | **Start the judge flow**: `make judge` — boots `aegis-proxy` (live CoinGecko), the agent relay worker, and forwards device `localhost:8080` to the host (`adb reverse`) |
-| 2 | **Install the APK**: `adb install releases/aegis-v1.0.0-release.apk` (checked into the repo at `releases/`, built by `android/gradlew assembleRelease`) on a Seeker or Android emulator with Fake Wallet — connect, onboard, deploy the vault on devnet (the app links the faucet when a wallet has no SOL) |
-| 3 | **Trigger from the app**: Policy → paste a CA → *Guarded swap (hardware chip)*, or Activity → *Trigger Live Agent Trade (Risky)* → the firewall blocks it → the co-sign modal slides up → fingerprint → executed. Every event shows a clickable Explorer proof |
-| 4 | **CLI demo loop (optional)**: `pnpm --filter aegis-agent exec tsx scripts/full-loop-demo.ts` — the full bot-blocked → phone-wakes-up → fingerprint-approves → settles loop with Explorer links |
+| `aegis-proxy` (CoinGecko analyst data, durable SQLite co-sign relay, audit feed) | https://aegis-proxy-production.up.railway.app/health |
+| `aegis-agent` (relay worker — real flash-guard transactions on devnet) | online, connected to the relay |
+| Release APK (arm64, Android 12+) | [GitHub Releases v1.0.0](https://github.com/Kartikvyas1604/Aegis/releases/tag/v1.0.0) |
 
-Networking — three paths, in order: the app probes `/health` on each candidate at runtime and uses the first responder, so the same build works everywhere:
-1. **Public tunnel** (`EXPO_PUBLIC_PROXY_URL` = a `trycloudflare.com` URL via `make tunnel`): reachable from cellular, any Wi-Fi, anywhere — no adb, no LAN. Used for the shipped APK.
-2. **Emulator**: `http://10.0.2.2:8080` (host loopback alias).
-3. **USB/Wi-Fi device**: `http://localhost:8080` + `adb reverse`, or the host LAN IP (`EXPO_PUBLIC_PROXY_LAN_URL`).
+```bash
+adb install aegis-v1.0.0-release.apk   # from the release asset
+```
+
+1. **Connect** — the app opens your MWA wallet (Phantom / Seeker Wallet) in devnet mode. The connect sheet shows the AEGIS monogram and the real origin (`aegis-proxy-production.up.railway.app`).
+2. **Fund once** — devnet SOL at [faucet.solana.com](https://faucet.solana.com) (the RPC faucet is closed as of Dec 2026); the app gates the deploy on funding and links the faucet itself. Onboarding runs the real three-transaction deploy: vault init → capped faucet airdrop → deposit.
+3. **Watch the firewall** — Policy tab: 1-tap preset chips scan live CoinGecko data for demo + mainnet tokens; the hardware-guarded swap runs the flash-guard transaction (verified live: prep 425 B + atomic main 907 B). Activity tab: *Trigger Live Agent Trade* — **Risky** gets blocked onchain (clickable failed-tx proof), the phone wakes with the full-screen co-sign modal showing the live CoinGecko red flags, and your fingerprint (AndroidKeyStore P-256) rescues it: **1.00 USDC → target tokens, settled, hard-cap meter advances**. **Safe** (the second devnet pool, CoinGecko-mapped to WIF) settles autonomously.
 
 **Live devnet state (pre-deployed for judges):**
 
@@ -31,9 +43,20 @@ Networking — three paths, in order: the app probes `/health` on each candidate
 | Demo vault (owner `C1tU85e6iBnzmx1fnZFmxaZb9tKVRmMKFR7yKRYiqF8B`) | `65Kv9PGDdd4yuNmUARVsUpaJq6qSY3q4pPLPixD7aZKG` |
 | Safe quote mint (6 decimals, capped, PDA authority) | `AFXi5YNE4vcWrkpRJDbG5VbRVDMNwEsBg6WKZQmMQKZ5` |
 | Risky mint (9 decimals) | `7BDxo5d2Lp8ydLKAq4vGod8ALoThtr3kBfU7sKjNvcdU` |
-| Constant-product pool (50 / 50k) | `EuFLnZV914Pqd2WDmja82A2r7i3tkt25FEEqZbfeHPeY` |
+| Safe-target mint (second pool; CoinGecko-mapped to WIF — mint authority revoked, ~$3.2M liquidity) | `7QL8z3Z1Snno4hMaKX9KqCdraDestvtk3dJik9PZdGXX` |
+| Constant-product pools | risky: `EuFLnZV914Pqd2WDmja82A2r7i3tkt25FEEqZbfeHPeY` · safe-target: `7Ph72gR1WsmrrV31v8jXrkgYAhxnXm8uHZGGgxd1vfVt` |
 | Example real swap (autonomous, precompile-verified) | [2PpVg8YKHcdgKw1GsSUMqVQ96wEvZ86aJrbC8wrK3ycUyepaXTAajyY9dn3drtjs6SX1BkBrN6sVn3NDzRSMJGq2](https://explorer.solana.com/tx/2PpVg8YKHcdgKw1GsSUMqVQ96wEvZ86aJrbC8wrK3ycUyepaXTAajyY9dn3drtjs6SX1BkBrN6sVn3NDzRSMJGq2?cluster=devnet) |
 | Example real rescue (hardware co-sign after an onchain block) | [7kZz8daxrFtxmy4pG7krSEPBfEK8w3KjPvh9Sxo3drMmXGJ42dQBazDR1WCVxKXP7GzTNnPYy3xzo4vxLMctwCA](https://explorer.solana.com/tx/7kZz8daxrFtxmy4pG7krSEPBfEK8w3KjPvh9Sxo3drMmXGJ42dQBazDR1WCVxKXP7GzTNnPYy3xzo4vxLMctwCA?cluster=devnet) |
+
+### 3-minute demo video shot list (recorded on a real device)
+
+| Time | Shot |
+|---|---|
+| 0:00–0:30 | Problem: autonomous agents trade your money. Open AEGIS → Vault home ($ armed, CoinGecko-priced, hard-cap meter) |
+| 0:30–1:10 | Policy tab: tap the preset chips → live CoinGecko security data (liquidity, top-10 holders, mint/freeze flags, GT score, OHLCV sparkline). Save Policy Onchain |
+| 1:10–1:40 | Activity → *Safe token* → green autonomous swap settles onchain (Explorer proof) |
+| 1:40–2:20 | Activity → *Risky token* → BLOCKED onchain → the phone vibrates → the full-screen co-sign modal slides up with the failed-tx Explorer proof and live red flags → fingerprint → hardware co-sign settles → hard-cap meter advances |
+| 2:20–3:00 | Home-screen widget (live balance + cap) · architecture recap: no admin keys, no upgrade authority over funds, the vault PDA signs for its own ATAs |
 
 Devnet note: the Solana **RPC faucet is closed** (as of Dec 2026) — fund wallets once at [faucet.solana.com](https://faucet.solana.com). AEGIS's `fund` command transfers real SOL from a funded payer instead.
 
