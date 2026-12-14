@@ -166,7 +166,10 @@ export async function runHardwareGuardedSwap(
   const escrowAta = escrowSigner.address
   const escrowRent = await rpc.getMinimumBalanceForRentExemption(165n).send()
 
-  const destExists = (await rpc.getAccountInfo(vaultDestAta as never).send()).value != null
+  // SPL token accounts are 165 bytes (>128B base58 limit) — explicit base64 required by Solana JSON-RPC.
+  const destExists =
+    (await rpc.getAccountInfo(vaultDestAta as never, { encoding: 'base64', commitment: 'confirmed' }).send()).value !=
+    null
   if (destExists === false) {
     // Prep tx: create the fresh escrow (createAccount + initializeAccount3)
     // and the vault's dest ATA when missing — owner pays the rent via MWA.

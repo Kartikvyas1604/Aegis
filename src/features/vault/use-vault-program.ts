@@ -210,10 +210,17 @@ export function useVaultProgram() {
       const vaultQuoteAta = (await findAtaAddress(vaultPda as string, quoteMint.toString()))[0]
       const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
 
-      const rpc = createSolanaRpc(getRpcUrl())
-      const ownerAtaInfo = await rpc.getAccountInfo(ownerQuoteAta as never).send()
+      const rpc = createSolanaRpc(getRpcUrl()) as Rpc<SolanaRpcApi>
+      // Use jsonParsed getTokenAccountsByOwner (never hits Solana's 128B base58 limit).
+      const ownerAtas = await rpc
+        .getTokenAccountsByOwner(
+          wallet.address as never,
+          { mint: quoteMint as never },
+          { encoding: 'jsonParsed', commitment: 'confirmed' },
+        )
+        .send()
       const instructions: Instruction[] = []
-      if (ownerAtaInfo.value == null) {
+      if (ownerAtas.value.length === 0) {
         instructions.push(
           buildCreateAtaInstruction({
             payer: wallet.address,

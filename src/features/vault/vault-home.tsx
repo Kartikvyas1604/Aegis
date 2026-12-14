@@ -403,7 +403,7 @@ function VaultTransferModal({ mode, vaultBalance, quoteDecimals, quoteSymbol, on
       void haptics.notify('success')
       onClose()
     } catch (error) {
-      console.error(`${mode} failed:`, error)
+      console.warn(`${mode} failed:`, error instanceof Error ? error.message : String(error))
     }
   }
 
@@ -471,7 +471,9 @@ function VaultTransferModal({ mode, vaultBalance, quoteDecimals, quoteSymbol, on
               label="Max"
               onPress={() => {
                 void haptics.light()
-                setAmountText(maxAvailable > 0 ? maxAvailable.toFixed(2) : '0')
+                const factor = 10 ** quoteDecimals
+                const floored = Math.floor(maxAvailable * factor) / factor
+                setAmountText(floored > 0 ? String(floored) : '0')
                 setLocalError(null)
               }}
             />
