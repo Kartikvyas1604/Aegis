@@ -121,11 +121,20 @@ async function buildSwapContext(
   if (vaultPda !== vault) throw new Error(`Vault ${vault} is not the PDA for owner ${owner}`)
   const quoteMint = vaultState.data.quoteMint
 
-  // Target mint for the tokenKind: devnet demo = the AMM faucet mints.
-  // The proxy's mapping tells us the risk; the AMM pool tells us the pair.
-  // We resolve the pool that holds the quote mint.
-  const riskMintEnv = tokenKind === 'risky' ? process.env.DEVNET_RISKY_MINT : quoteMint
-  const targetMint = riskMintEnv && tokenKind === 'risky' ? riskMintEnv : (await findRiskyMint(rpc))
+  // Target mint for the tokenKind — explicit, never a silent fallback:
+  //   'risky' -> the capped risky faucet mint (CoinGecko-mapped to a real
+  //              long-tail token; the vault blocks it onchain).
+  //   'safe'  -> DEVNET_SAFE_TARGET_MINT (second AMM pool, CoinGecko-mapped
+  //              to a liquid mainnet token). If unset, FAIL LOUDLY — trading
+  //              the risky mint on a "safe" run would be a lie.
+  const targetMint = await (async (): Promise<string> => {
+    const env = tokenKind === 'risky' ? process.env.DEVNET_RISKY_MINT : process.env.DEVNET_SAFE_TARGET_MINT
+    if (env && env.trim().length > 0) return env.trim()
+    if (tokenKind === 'safe') {
+      throw new Error('DEVNET_SAFE_TARGET_MINT is not set — run aegis-agent/scripts/setup-devnet.ts to create the safe-target faucet + pool')
+    }
+    return findRiskyMint(rpc)
+  })()
   if (targetMint === quoteMint) throw new Error('Target mint equals the quote mint — nothing to swap')
 
   // Find the pool for (quoteMint, targetMint).
@@ -328,7 +337,15 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
         return 'settled'
       }
       log('🚫 blocked onchain by the vault firewall')
-      await proxy.record({ vaultPubkey: context.vaultPda, mode: 'blocked', status: 'failed', reason: outcome.blocked })
+      // Attach the REAL landed failed-tx signature when it exists — the
+      // activity feed renders it as a clickable Explorer proof of the block.
+      await proxy.record({
+        vaultPubkey: context.vaultPda,
+        mode: 'blocked',
+        status: 'failed',
+        reason: outcome.blocked,
+        txSig: outcome.failedTxSig ?? undefined,
+      })
       const challenge = await proxy.cosignRequest({
         vaultPubkey: context.vaultPda,
         targetMint: context.targetMint,
@@ -433,15 +450,18 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
     if (!pending) {
       // Cold-start recovery: the full attempt lives in the proxy DB — fetch
       // the challenge (any status), rebuild the intent from the persisted
-      // raw128 bytes and the context from live onchain state.
+      // raw128 bytes and the context from live onchain state. The target
+      // kind comes from the persisted challenge (never assumed).
       log(`cold start: rebuilding challenge ${challengeId.slice(0, 8)}… from the relay DB`)
       const challenge = await proxy.cosignGet(challengeId)
       const kit = createKit(SOLANA_RPC)
+      const riskyEnv = process.env.DEVNET_RISKY_MINT?.trim()
+      const kind: 'safe' | 'risky' = riskyEnv && challenge.targetMint === riskyEnv ? 'risky' : 'safe'
       const fresh = await buildSwapContext(
         kit,
         loadAgentKeypairAddress(),
         challenge.vaultPubkey,
-        'risky',
+        kind,
         BigInt(challenge.amountInRaw),
       )
       // The nonce snapshot inside the persisted intent must match the live

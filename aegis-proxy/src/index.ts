@@ -42,8 +42,10 @@ const cg = new CoingeckoClient({ apiKey: readEnv('COINGECKO_API_KEY') })
 const riskEngine = new RiskEngine(cg, requireOracleKey(), {
   devnetSafeMint: readEnv('DEVNET_SAFE_MINT'),
   devnetRiskyMint: readEnv('DEVNET_RISKY_MINT'),
+  devnetSafeTargetMint: readEnv('DEVNET_SAFE_TARGET_MINT'),
   mainnetSafeMint: readEnv('MAINNET_SAFE_PROXY_MINT') ?? 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
   mainnetRiskyMint: readEnv('MAINNET_RISKY_PROXY_MINT'),
+  mainnetSafeTargetMint: readEnv('MAINNET_SAFE_TARGET_PROXY_MINT'),
 })
 
 const solana = new SolanaReader(readEnv('SOLANA_RPC') ?? 'https://api.devnet.solana.com')

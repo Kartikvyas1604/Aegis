@@ -33,7 +33,7 @@ import {
   type Instruction,
   type KeyPairSigner,
 } from '@solana/kit'
-import { AMM_PROGRAM_ID, VAULT_PROGRAM_ID, base58Decode, base58Encode, base58ToBytes, buildCreateAtaInstruction, findAtaAddress } from '../src/precompiles'
+import { AMM_PROGRAM_ID, VAULT_PROGRAM_ID, SYSTEM_PROGRAM_ID, TOKEN_PROGRAM_ID, base58Decode, base58Encode, base58ToBytes, buildCreateAtaInstruction, findAtaAddress } from '../src/precompiles'
 import {
   fetchAegisVault,
   findPoolPda,
@@ -263,6 +263,136 @@ async function main(): Promise<void> {
     log('pool created', `${poolPda} sig ${sig3.slice(0, 16)}…`)
   }
 
+  // 2b) SAFE-TARGET mint + second pool (quote <-> target) — the "safe" agent
+  // target. A real payer-authority SPL mint (6 decimals) with real supply and
+  // a REAL constant-product pool; the proxy maps it to a liquid mainnet
+  // CoinGecko token so the risk data is live. Idempotent: reuses the mint
+  // persisted in aegis-agent/.env and skips the pool when it exists.
+  const agentEnvForTarget = readEnvFile(new URL('../.env', import.meta.url).pathname)
+  const persistedTarget = agentEnvForTarget.DEVNET_SAFE_TARGET_MINT
+  let safeTargetMintAddress = persistedTarget && (await accountExists(persistedTarget)) ? persistedTarget : null
+
+  const getCreateAccountInstructionRaw = (input: {
+    newAccount: KeyPairSigner
+    payer: string
+    space: number
+    lamports: bigint
+    ownerProgram: string
+  }): Instruction => {
+    // System CreateAccount wire format: u32 LE enum — CreateAccount = 0 —
+    // then lamports u64 + space u64 + owner program 32B = 52 bytes.
+    const data = new Uint8Array(52)
+    const view = new DataView(data.buffer)
+    view.setUint32(0, 0, true)
+    view.setBigUint64(4, input.lamports, true)
+    view.setBigUint64(12, BigInt(input.space), true)
+    data.set(base58ToBytes(input.ownerProgram), 20)
+    return {
+      programAddress: SYSTEM_PROGRAM_ID as never,
+      accounts: [
+        // System CreateAccount order: [from (payer), to (new account),
+        // owner program] — each writable signer.
+        { address: input.payer as never, role: 3 },
+        { address: input.newAccount.address as never, role: 3, signer: input.newAccount },
+        { address: input.ownerProgram as never, role: 0 },
+      ] as never,
+      data,
+    } as Instruction
+  }
+
+  const getInitializeMint2InstructionRaw = (input: {
+    mint: string
+    decimals: number
+    mintAuthority: string
+  }): Instruction => {
+    // InitializeMint2 (enum 20): u8 decimals + u8 authority[32] +
+    // COption<Pubkey> freeze authority. SPL's COption is VARIABLE-LENGTH:
+    // None = u32 tag only (4 bytes) → 38 bytes total with no freeze
+    // authority; the unpack does an exact-length check.
+    const data = new Uint8Array(38)
+    data[0] = 20 // InitializeMint2
+    data[1] = input.decimals
+    data.set(base58ToBytes(input.mintAuthority), 2)
+    new DataView(data.buffer).setUint32(34, 0, true) // COption tag: None
+    return {
+      programAddress: TOKEN_PROGRAM_ID as never,
+      accounts: [{ address: input.mint as never, role: 1 }],
+      data,
+    }
+  }
+
+  const getMintToInstructionRaw = (input: {
+    mint: string
+    destination: string
+    authority: string
+    amount: bigint
+  }): Instruction => {
+    const data = new Uint8Array(9)
+    data[0] = 7 // MintTo
+    new DataView(data.buffer).setBigUint64(1, input.amount, true)
+    return {
+      programAddress: TOKEN_PROGRAM_ID as never,
+      accounts: [
+        { address: input.mint as never, role: 1 },
+        { address: input.destination as never, role: 1 },
+        { address: input.authority as never, role: 2 },
+      ],
+      data,
+    }
+  }
+
+  const SAFE_TARGET_SUPPLY = 5_000_000_000n // 5,000 tokens @ 6 decimals
+  if (!safeTargetMintAddress) {
+    const safeTargetMint = await generateKeyPairSigner()
+    safeTargetMintAddress = safeTargetMint.address
+    const rentMint = await rpc.getMinimumBalanceForRentExemption(82).send()
+    const payerTargetAta = (await findAtaAddress(payerAddress, safeTargetMintAddress))[0]
+    const sigT = await send([
+      getCreateAccountInstructionRaw({ newAccount: safeTargetMint, payer: payerAddress, space: 82, lamports: rentMint, ownerProgram: TOKEN_PROGRAM_ID }),
+      getInitializeMint2InstructionRaw({ mint: safeTargetMintAddress, decimals: 6, mintAuthority: payerAddress }),
+      buildCreateAtaInstruction({ payer: payerAddress, ata: payerTargetAta, owner: payerAddress, mint: safeTargetMintAddress }),
+      getMintToInstructionRaw({ mint: safeTargetMintAddress, destination: payerTargetAta, authority: payerAddress, amount: SAFE_TARGET_SUPPLY }),
+    ])
+    log('safe-target mint created', `${safeTargetMintAddress.slice(0, 8)}… sig ${sigT.slice(0, 16)}…`)
+    appendFileSync(new URL('../.env', import.meta.url).pathname, `DEVNET_SAFE_TARGET_MINT=${safeTargetMintAddress}\n`)
+  } else {
+    log('safe-target mint already exists', `${safeTargetMintAddress.slice(0, 8)}…`)
+  }
+
+  // Second pool: quote (safe faucet) <-> safe target. Real liquidity so the
+  // "safe" agent run is a REAL swap that settles.
+  {
+    const [tMintA, tMintB] = pubkeyLess(safeMintAddress, safeTargetMintAddress)
+      ? [safeMintAddress, safeTargetMintAddress]
+      : [safeTargetMintAddress, safeMintAddress]
+    const tDirection: 0 | 1 = pubkeyLess(safeMintAddress, safeTargetMintAddress) ? 0 : 1
+    const [targetPoolPda] = await findPoolPda({ mintA: tMintA as never, mintB: tMintB as never }, { programAddress: AMM_PROGRAM_ID as never })
+    if (await accountExists(targetPoolPda as string)) {
+      log('safe-target pool already exists', targetPoolPda as string)
+    } else {
+      const POOL_TARGET = 1_000_000_000n // 1,000 target tokens ↔ 50 quote → ~$0.05/target
+      const payerSafeAta2 = (await findAtaAddress(payerAddress, safeMintAddress))[0]
+      const payerTargetAta2 = (await findAtaAddress(payerAddress, safeTargetMintAddress))[0]
+      const [tReserveA] = await findReserveAPda({ pool: targetPoolPda as never, mintA: tMintA as never }, { programAddress: AMM_PROGRAM_ID as never })
+      const [tReserveB] = await findReserveBPda({ pool: targetPoolPda as never, mintB: tMintB as never }, { programAddress: AMM_PROGRAM_ID as never })
+      const sigU = await send([
+        getInitPoolInstruction({
+          provider: payer,
+          pool: targetPoolPda as never,
+          mintA: tMintA as never,
+          mintB: tMintB as never,
+          reserveA: tReserveA as never,
+          reserveB: tReserveB as never,
+          providerAtaA: (tDirection === 0 ? payerSafeAta2 : payerTargetAta2) as never,
+          providerAtaB: (tDirection === 0 ? payerTargetAta2 : payerSafeAta2) as never,
+          initAmountA: tDirection === 0 ? POOL_QUOTE : POOL_TARGET,
+          initAmountB: tDirection === 0 ? POOL_TARGET : POOL_QUOTE,
+        }),
+      ])
+      log('safe-target pool created', `${targetPoolPda} sig ${sigU.slice(0, 16)}…`)
+    }
+  }
+
   // 3) Vault (payer-owned) + deposit.
   const [vaultPda] = await findVaultPda({ owner: ownerAddress as never }, { programAddress: VAULT_PROGRAM_ID as never })
   if (await accountExists(vaultPda as string)) {
@@ -331,6 +461,7 @@ async function main(): Promise<void> {
   console.log('\n✅ devnet bootstrap complete — copy into .env files:')
   console.log(`DEVNET_SAFE_MINT=${safeMintAddress}`)
   console.log(`DEVNET_RISKY_MINT=${riskyMintAddress}`)
+  console.log(`DEVNET_SAFE_TARGET_MINT=${safeTargetMintAddress}`)
   console.log(`VAULT_PUBKEY=${vaultPda}`)
   console.log(`(oracle=${oracleAddress}, owner=${ownerAddress})`)
 }
@@ -341,5 +472,7 @@ function decodeBase58(bytes: Uint8Array): string {
 
 main().catch((error) => {
   console.error(`bootstrap failed: ${error instanceof Error ? error.message : error}`)
+  const cause = (error as { cause?: { context?: { logs?: string[] } } }).cause
+  if (cause?.context?.logs) console.error(cause.context.logs.join('\n'))
   process.exit(1)
 })
