@@ -64,9 +64,9 @@ app-example
 /android/*
 !/android/app/
 /android/app/build/
-/android/app/src/main/java/com/anonymous/aegis/MainActivity.kt
-/android/app/src/main/java/com/anonymous/aegis/MainApplication.kt
-!/android/app/src/main/java/com/anonymous/aegis/widget/
+/android/app/src/main/java/xyz/aegis/firewall/MainActivity.kt
+/android/app/src/main/java/xyz/aegis/firewall/MainApplication.kt
+!/android/app/src/main/java/xyz/aegis/firewall/widget/
 !/android/app/src/main/res/
 /android/app/src/main/res/mipmap*
 /android/app/src/main/res/drawable*

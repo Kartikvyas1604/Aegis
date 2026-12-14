@@ -1,4 +1,4 @@
-package com.anonymous.aegis.widget
+package xyz.aegis.firewall.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -9,7 +9,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.widget.RemoteViews
-import com.anonymous.aegis.R
+import xyz.aegis.firewall.R
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -17,19 +17,14 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
- * AEGIS home-screen widget (spec §5B5): dark OLED card with the live vault
- * USD value (CoinGecko), the hourly hard-cap meter, the blocked-attacks
- * count and the last risk-alert status — tap opens the app.
- *
- * Data: real HTTP GET to the running aegis-proxy (`/api/vault-summary?vault=`)
- * every update + a broadcast refresh. No cached placeholders: when the proxy
- * is unreachable the widget shows an honest "OFFLINE" state.
+ * AEGIS home-screen widget (spec §5B5): Void Violet card with the live vault
+ * USD value (CoinGecko), hourly hard-cap meter, blocked-attacks count, and
+ * tap-to-refresh + tap-to-open.
  */
 class AegisWidgetProvider : AppWidgetProvider() {
   private val executor = Executors.newSingleThreadExecutor()
 
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     for (appWidgetId in appWidgetIds) {
       render(context, appWidgetManager, appWidgetId, null)
     }
@@ -38,10 +33,11 @@ class AegisWidgetProvider : AppWidgetProvider() {
 
   override fun onReceive(context: Context, intent: Intent) {
     super.onReceive(context, intent)
-    if (intent.action == ACTION_REFRESH) refreshFromNetwork(context)
+    if (intent.action == ACTION_REFRESH || intent.action == "${context.packageName}.widget.REFRESH") {
+      refreshFromNetwork(context)
+    }
   }
 
-  /** Fetches the live summary and re-renders every widget instance. */
   private fun refreshFromNetwork(context: Context) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val proxyUrl = prefs.getString(KEY_PROXY_URL, null) ?: return
@@ -84,18 +80,18 @@ class AegisWidgetProvider : AppWidgetProvider() {
         val spent = json.optString("spentInWindowRaw", "0").toDoubleSafe() / Math.pow(10.0, decimals.toDouble())
         val cap = json.optString("hardCapPerHourRaw", "0").toDoubleSafe() / Math.pow(10.0, decimals.toDouble())
         val blocked = json.optInt("blockedCount", 0)
-        views.setTextViewText(R.id.widget_title, "AEGIS · Vault armed")
+        views.setTextViewText(R.id.widget_title, "AEGIS · Shield armed")
         views.setTextViewText(R.id.widget_vault_usd, "$" + formatUsd(usd))
         views.setTextViewText(R.id.widget_subtitle, "Hardware-guarded balance")
         views.setTextViewText(R.id.widget_cap, "Hourly cap " + trim(spent) + " / " + trim(cap))
-        views.setTextViewText(R.id.widget_blocked, "🛡️ " + blocked + " blocked attacks")
+        views.setTextViewText(R.id.widget_blocked, blocked.toString() + " blocked attempts")
         views.setTextViewText(R.id.widget_footer, "Data powered by CoinGecko API")
       } catch (error: Throwable) {
-        views.setTextViewText(R.id.widget_vault_usd, "—")
+        views.setTextViewText(R.id.widget_vault_usd, "--")
       }
     }
 
-    // Tap opens the app.
+    // Tap root opens the app.
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
     if (launch != null) {
       val pending = PendingIntent.getActivity(
@@ -106,10 +102,20 @@ class AegisWidgetProvider : AppWidgetProvider() {
       )
       views.setOnClickPendingIntent(R.id.widget_root, pending)
     }
+
+    // Tap refresh button broadcasts ACTION_REFRESH to update balance immediately.
+    val refreshIntent = Intent(context, AegisWidgetProvider::class.java).setAction(ACTION_REFRESH)
+    val refreshPending = PendingIntent.getBroadcast(
+      context,
+      1,
+      refreshIntent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPending)
+
     manager.updateAppWidget(appWidgetId, views)
   }
 
-  /** Pushes new config from the JS side and triggers a refresh. */
   fun updateConfiguration(context: Context, proxyUrl: String, vault: String) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
       .edit()
@@ -138,6 +144,6 @@ class AegisWidgetProvider : AppWidgetProvider() {
     const val PREFS = "aegis_widget"
     const val KEY_PROXY_URL = "proxyUrl"
     const val KEY_VAULT = "vault"
-    const val ACTION_REFRESH = "com.anonymous.aegis.widget.REFRESH"
+    const val ACTION_REFRESH = "xyz.aegis.firewall.widget.REFRESH"
   }
 }

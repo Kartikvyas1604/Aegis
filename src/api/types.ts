@@ -109,3 +109,26 @@ export interface ActivityEvent {
 export interface ProxyErrorBody {
   error: { code: string; message: string }
 }
+
+/** Live vault summary + owner wallet PnL from CoinGecko (proxy solanaReader.ts). */
+export interface VaultSummary {
+  vault: string
+  owner: string
+  quoteBalanceRaw: string
+  quoteDecimals: number
+  quotePriceUsd: number
+  vaultUsd: number
+  hardCapPerHourRaw: string
+  spentInWindowRaw: string
+  windowRemainingSeconds: number
+  nonce: number
+  pendingSwapActive: boolean
+  blockedCount: number
+  ownerPnl: {
+    pnlUsd: number | null
+    totalUsd: number | null
+    realizedUsd: number | null
+    unrealizedUsd: number | null
+  } | null
+  updatedAt: string
+}

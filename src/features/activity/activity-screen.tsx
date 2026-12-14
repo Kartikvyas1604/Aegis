@@ -1,4 +1,5 @@
 import { Bot } from 'lucide-react-native'
+import { AegisMark } from '../../components/brand/aegis-logo'
 import { useState } from 'react'
 import { FlatList, RefreshControl, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
@@ -15,17 +16,17 @@ import { useVaultQuery } from '../vault/use-vault-query'
 import { router } from 'expo-router'
 import { getVaultProgramId } from '../vault/vault-addresses'
 import { useActivity, useAgentTrade } from './use-activity'
+import { useAgentStatus } from './use-agent-status'
 import { cn } from '../../utils/cn'
 
 /**
- * Live Agent Feed (spec §5B4): real persisted timeline + "Trigger Live Agent
- * Trade" panel so a solo judge can fire the full block → biometric-rescue
- * loop from this device. Green = safe autonomous, red = blocked, violet =
- * hardware co-signed. The FlatList owns the whole screen (header/footer
- * included) so content of any length scrolls — nothing clips.
+ * Live Agent Feed: persisted timeline + "Trigger Live Agent Trade" panel with
+ * real-time agent worker connectivity indicator (`● Agent Online` / `○ Offline`).
  */
 export function ActivityScreen() {
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
+  const successColor = cssColorToRgba(String(useCSSVariable('--color-success') ?? '#4ade80'))
+  const warningColor = cssColorToRgba(String(useCSSVariable('--color-warning') ?? '#fbbf24'))
   const [triggerError, setTriggerError] = useState<unknown>(null)
 
   const programConfigured = (() => {
@@ -40,6 +41,7 @@ export function ActivityScreen() {
   const vaultPubkey = vault?.exists ? vault.address : null
   const activityQuery = useActivity(vaultPubkey)
   const { runTrade } = useAgentTrade(vaultPubkey)
+  const agentStatus = useAgentStatus()
 
   const events = activityQuery.data ?? []
 
@@ -60,25 +62,48 @@ export function ActivityScreen() {
       renderItem={({ item }) => <TxProofCard event={item} className={cn('mb-2')} />}
       ListHeaderComponent={
         <View className="px-4 pb-3 pt-3">
-          <Text className="text-2xl font-display tracking-tight text-foreground">Activity</Text>
+          <View className="flex-row items-center gap-2.5">
+            <AegisMark size={26} />
+            <Text className="text-2xl font-display tracking-tight text-foreground">Activity</Text>
+          </View>
           <Text className="mt-0.5 text-xs font-body text-muted-foreground">
             Every agent attempt, block, and hardware override — with onchain proof.
           </Text>
 
           {/* Trigger Live Agent Trade panel */}
-          <Card className="mt-3">
-            <Text className="mb-2 text-[11px] font-medium text-muted-foreground">
-              Trigger live agent trade
-            </Text>
+          <Card variant="elevated" className="mt-3">
+            <View className="mb-2 flex-row items-center justify-between">
+              <Text className="text-[11px] font-medium text-muted-foreground">Trigger live agent trade</Text>
+              <View className="flex-row items-center gap-1.5 rounded-full border border-border bg-muted px-2 py-0.5">
+                <View
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{
+                    backgroundColor:
+                      agentStatus.online === true
+                        ? successColor
+                        : agentStatus.online === false
+                          ? warningColor
+                          : mutedColor,
+                  }}
+                />
+                <Text className="text-[10px] font-medium text-foreground">
+                  {agentStatus.online === true
+                    ? 'Agent online'
+                    : agentStatus.online === false
+                      ? 'Agent offline'
+                      : 'Checking…'}
+                </Text>
+              </View>
+            </View>
             {!programConfigured ? (
               <Text className="text-xs font-body text-muted-foreground">
-                Link the vault program (GATE 2) first — the agent trades against a deployed vault.
+                Link the vault program first — the agent trades against a deployed vault.
               </Text>
             ) : (
               <>
-                <Text className="mb-2 text-xs font-body text-muted-foreground">
-                  Fires a real onchain agent run through aegis-proxy. Safe token passes policy; risky token gets blocked
-                  and wakes this phone for a fingerprint co-sign.
+                <Text className="mb-2.5 text-xs font-body text-muted-foreground">
+                  Safe token passes policy; risky token gets blocked onchain and wakes this phone for fingerprint
+                  co-sign.
                 </Text>
                 <View className="flex-row gap-2">
                   <Button
@@ -86,14 +111,16 @@ export function ActivityScreen() {
                     variant="secondary"
                     label="Safe token"
                     loading={runTrade.isPending}
+                    disabled={!vaultPubkey}
                     onPress={() => void trigger('safe')}
                     className="flex-1"
                   />
                   <Button
                     size="sm"
-                    variant="secondary"
+                    variant="primary"
                     label="Risky token"
                     loading={runTrade.isPending}
+                    disabled={!vaultPubkey}
                     onPress={() => void trigger('risky')}
                     className="flex-1"
                   />
@@ -103,12 +130,11 @@ export function ActivityScreen() {
                 ) : null}
                 {runTrade.data != null && runTrade.data.accepted === false ? (
                   <Text className="mt-2 text-xs font-body text-warning">
-                    Agent worker offline — start it with `pnpm --filter aegis-agent bot`. Nothing was dispatched (the
-                    proxy says so honestly).
+                    Agent worker offline — start it with `pnpm --filter aegis-agent bot`. Nothing was dispatched.
                   </Text>
-                ) : runTrade.isSuccess && !triggerError ? (
+                ) : runTrade.isSuccess && runTrade.data?.accepted === true && !triggerError ? (
                   <Text className="mt-2 text-xs font-body text-success">
-                    Agent dispatched. Watch this feed — proof lands here and on Explorer.
+                    Agent dispatched. Watch this feed — blocked trades wake the co-sign modal.
                   </Text>
                 ) : null}
               </>
@@ -125,13 +151,10 @@ export function ActivityScreen() {
               ))}
             </View>
           ) : !vaultPubkey ? (
-            // Vault not deployed yet for this wallet — the feed is keyed by
-            // the vault PDA, so guide the user to onboarding instead of a
-            // raw error.
             <EmptyState
               icon={Bot}
               title="Deploy your vault to arm the feed"
-              message="Activity is tracked per vault. Run Onboarding → Deploy & fund vault, then every autonomous trade, block and co-sign lands here."
+              message="Activity is tracked per vault. Run Onboarding → Arm & Fund Vault, then every autonomous trade, block and co-sign lands here."
               actionLabel="Open onboarding"
               onAction={() => router.push('/onboarding')}
             />
@@ -157,7 +180,6 @@ export function ActivityScreen() {
               <Badge severity="hardware" label={`${events.filter((e) => e.mode === 'cosigned').length} co-signed`} />
             </View>
           ) : null}
-          {/* Market data shown in feed deltas comes from CoinGecko pricing */}
           <Attribution className="pt-3" />
         </View>
       }
@@ -165,7 +187,10 @@ export function ActivityScreen() {
       refreshControl={
         <RefreshControl
           refreshing={activityQuery.isRefetching}
-          onRefresh={() => void activityQuery.refetch()}
+          onRefresh={() => {
+            agentStatus.refetch()
+            void activityQuery.refetch()
+          }}
           tintColor={mutedColor}
         />
       }

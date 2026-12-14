@@ -57,7 +57,7 @@ export function createRoutes(app: Hono, deps: RouteDeps): void {
 
   // -- health & readiness -------------------------------------------------
 
-  app.get('/health', (c) => c.json({ ok: true }))
+  app.get('/health', (c) => c.json({ ok: true, agentOnline: relay.agentOnline }))
 
   app.get('/ready', async (c) => {
     const checks: Record<string, 'ok' | 'error'> = {}
@@ -287,6 +287,8 @@ export function createRoutes(app: Hono, deps: RouteDeps): void {
   })
 
   // -- agent worker registry ------------------------------------------------
+
+  app.get('/api/agent/status', (c) => c.json({ online: relay.agentOnline }))
 
   app.post('/api/agent/run', async (c) => {
     const body = agentRunBody.safeParse(await c.req.json().catch(() => null))

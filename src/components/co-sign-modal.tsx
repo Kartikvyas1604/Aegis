@@ -1,5 +1,5 @@
 import { openURL } from 'expo-linking'
-import { Fingerprint, ShieldX } from 'lucide-react-native'
+import { ArrowRight, ExternalLink, Fingerprint, ShieldAlert, ShieldX } from 'lucide-react-native'
 import { useEffect, useMemo, useState } from 'react'
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
@@ -16,7 +16,7 @@ import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { FormattedNumber } from './ui/formatted-number'
 import { ErrorState } from './ui/states'
-import { SHEET_SPRING } from '../theme/tokens'
+import { SHEET_SPRING, TABULAR_NUMS } from '../theme/tokens'
 import { useNetwork } from '../features/network/use-network'
 import type { CoSignChallenge } from '../api/types'
 import { cn } from '../utils/cn'
@@ -50,10 +50,11 @@ export interface CoSignModalProps {
 }
 
 /**
- * The high-drama biometric approval overlay (spec §5B3), rendered over any
- * screen: what the bot tried (a) → why Solana blocked it (b) → live expiry
- * countdown (c) → hardware co-sign vs reject attack (d). Everything shown is
- * the real persisted challenge from the proxy — including the real failed tx.
+ * High-drama biometric firewall intercept modal:
+ *   1. Top threat banner ("FIREWALL INTERCEPTED BOT TRADE" + exact rules tripped)
+ *   2. Tabular swap diff line (1.00 USDC -> ~787,000 TOKEN) + failed Explorer proof
+ *   3. Shrinking live expiry countdown bar
+ *   4. Prominent Fingerprint Secp256r1 co-sign CTA vs Block & Kill Retry
  */
 export function CoSignModal({
   challenge,
@@ -64,15 +65,16 @@ export function CoSignModal({
   onDismiss,
   explorerBase,
 }: CoSignModalProps) {
-  // Cluster-aware Explorer: devnet txs need ?cluster=devnet or the link 404s
-  // on the judge's browser. A custom explorerBase prop still wins.
   const { getExplorerUrl } = useNetwork()
-  const hardwareColor = cssColorToRgba(String(useCSSVariable('--color-hardware') ?? ''))
-  const dangerColor = cssColorToRgba(String(useCSSVariable('--color-danger') ?? ''))
-  const decimals = useMintDecimals(challenge.targetMint)
+  const ctaColor = cssColorToRgba(String(useCSSVariable('--color-cta-foreground') ?? '#ffffff'))
+  const dangerColor = cssColorToRgba(String(useCSSVariable('--color-danger') ?? '#f87171'))
+  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? '#a855f7'))
+  const trackColor = cssColorToRgba(String(useCSSVariable('--color-secondary') ?? '#120218'))
+
+  const quoteDecimals = useMintDecimals(challenge.quoteMint)
+  const targetDecimals = useMintDecimals(challenge.targetMint)
   const [now, setNow] = useState(() => Date.now())
 
-  // Live countdown tick — display-only timer for the real attestation expiry.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250)
     return () => clearInterval(timer)
@@ -84,7 +86,6 @@ export function CoSignModal({
 
   useEffect(() => {
     if (reduceMotion) {
-      // Reduce motion: appear in place, no spring travel.
       slide.value = 0
       backdrop.value = 1
       return
@@ -96,18 +97,45 @@ export function CoSignModal({
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: slide.value }] }))
   const backdropStyle = useAnimatedStyle(() => ({ opacity: backdrop.value }))
 
-  const amountHuman = useMemo(() => {
-    if (decimals.data == null) return null
-    return Number(challenge.amountInRaw) / 10 ** decimals.data
-  }, [decimals.data, challenge.amountInRaw])
+  const amountInHuman = useMemo(() => {
+    const dec = quoteDecimals.data ?? 6
+    return Number(challenge.amountInRaw) / 10 ** dec
+  }, [quoteDecimals.data, challenge.amountInRaw])
+
+  const minOutHuman = useMemo(() => {
+    if (targetDecimals.data == null) return null
+    return Number(challenge.minOutRaw) / 10 ** targetDecimals.data
+  }, [targetDecimals.data, challenge.minOutRaw])
 
   const secondsLeft = Math.max(0, Math.round((challenge.expiresAtTs * 1000 - now) / 1000))
+  const totalWindowSecs = useMemo(() => {
+    const createdSec = Math.floor(new Date(challenge.createdAt).getTime() / 1000)
+    const span = Number.isFinite(createdSec) ? challenge.expiresAtTs - createdSec : 60
+    return Math.max(30, span)
+  }, [challenge.expiresAtTs, challenge.createdAt])
+  const progressPct = Math.max(0, Math.min(100, Math.round((secondsLeft / totalWindowSecs) * 100)))
+
   const countdown = formatCountdown(challenge.expiresAtTs * 1000, now)
   const urgent = secondsLeft <= 10
   const busy = approvePhase !== 'idle'
   const expired = secondsLeft <= 0
 
   const flags = challenge.riskReport.flags
+  const symbol = challenge.targetSymbol ?? challenge.riskReport.symbol ?? 'TOKEN'
+
+  const trippedSummary = useMemo(() => {
+    const parts: string[] = []
+    if (flags.honeypot) parts.push('Honeypot')
+    if (flags.mintable) parts.push('Mintable')
+    if (flags.freezable) parts.push('Freezable')
+    if (challenge.riskReport.top10Bps >= 7_000) {
+      parts.push(`Top-10 ${(challenge.riskReport.top10Bps / 100).toFixed(1)}%`)
+    }
+    if (challenge.riskReport.poolLiquidityUsd < 10_000) {
+      parts.push(`Liquidity $${Math.round(challenge.riskReport.poolLiquidityUsd)}`)
+    }
+    return parts.length > 0 ? parts.join(' · ') : 'Policy Threshold Exceeded'
+  }, [flags, challenge.riskReport])
 
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={onDismiss}>
@@ -115,7 +143,7 @@ export function CoSignModal({
         <Animated.View
           style={[
             backdropStyle,
-            { backgroundColor: cssColorToRgba(String(useCSSVariable('--color-background') ?? '#060606'), 0.9) },
+            { backgroundColor: cssColorToRgba(String(useCSSVariable('--color-background') ?? '#000000'), 0.9) },
           ]}
           className="absolute inset-0"
         >
@@ -124,55 +152,49 @@ export function CoSignModal({
 
         <Animated.View
           style={sheetStyle}
-          className="max-h-[88%] rounded-t-2xl border-t border-hardware/40 bg-card px-4 pb-6 pt-4"
+          className="max-h-[90%] rounded-t-2xl border-t border-danger/45 bg-card px-4 pb-6 pt-4"
           accessibilityLiveRegion="assertive"
-          accessibilityLabel="Hardware approval required for a blocked agent trade"
+          accessibilityLabel="Hardware approval required for an intercepted bot trade"
         >
-          <View className="mb-3 flex-row items-center gap-2">
-            <View className="h-9 w-9 items-center justify-center rounded-xl bg-hardware/14">
-              <Fingerprint size={18} color={hardwareColor} aria-hidden />
-            </View>
-            <View className="flex-1">
-              <Text className="text-lg font-display tracking-tight text-foreground">Hardware approval</Text>
-              <Text className="text-xs font-body text-muted-foreground">
-                An agent trade was blocked onchain. Your fingerprint can co-sign it.
+          {/* (1) Top Threat Banner */}
+          <View className="mb-3 rounded-xl border border-danger/40 bg-danger/12 p-3">
+            <View className="flex-row items-center gap-2">
+              <ShieldAlert size={16} color={dangerColor} aria-hidden />
+              <Text className="flex-1 text-xs font-bold uppercase tracking-wider text-danger">
+                Firewall Intercepted Bot Trade
               </Text>
             </View>
+            <Text className="mt-1 text-xs font-medium text-foreground">{trippedSummary}</Text>
           </View>
 
-          {/* Details scroll when the sheet runs out of height; decisions stay visible */}
           <ScrollView style={{ flexGrow: 1, flexShrink: 1 }} showsVerticalScrollIndicator={false}>
-            {/* (a) What the bot tried — with the real failed Explorer tx */}
-            <View className="rounded-xl border border-border bg-muted p-3">
-              <Text className="mb-1 text-[11px] font-medium text-muted-foreground">The agent tried</Text>
-              {amountHuman != null ? (
-                <FormattedNumber
-                  value={amountHuman}
-                  type="token_amount"
-                  context="detailed"
-                  className="text-2xl"
-                  adjustsFontSizeToFit
-                />
-              ) : (
-                // Decimals still loading from real RPC — show placeholder, never raw units.
-                <FormattedNumber value={null} type="token_amount" context="detailed" className="text-2xl" />
-              )}
-              <Text className="font-mono text-xs text-muted-foreground">
-                {challenge.targetSymbol ?? 'TOKEN'} · ≈{' '}
-                <FormattedNumber
-                  value={challenge.estimatedUsd}
-                  type="fiat_value"
-                  context="compact"
-                  className="text-xs"
-                />
-              </Text>
+            {/* (2) Swap Diff Line + Failed Onchain Proof */}
+            <View className="rounded-xl border border-border bg-muted p-3.5">
+              <Text className="mb-1.5 text-[11px] font-medium text-muted-foreground">Intercepted swap intent</Text>
+              <View className="flex-row flex-wrap items-center gap-2">
+                <Text
+                  className="font-mono text-xl font-medium text-foreground"
+                  style={{ fontVariant: [...TABULAR_NUMS] }}
+                >
+                  {amountInHuman.toFixed(2)} USDC
+                </Text>
+                <ArrowRight size={16} color={primaryColor} aria-hidden />
+                {minOutHuman != null ? (
+                  <View className="flex-row items-baseline gap-1">
+                    <Text className="font-mono text-sm text-muted-foreground">~</Text>
+                    <FormattedNumber value={minOutHuman} type="token_amount" context="compact" className="text-xl" />
+                    <Text className="font-mono text-sm uppercase text-foreground">{symbol}</Text>
+                  </View>
+                ) : (
+                  <Text className="font-mono text-xl uppercase text-foreground">{symbol}</Text>
+                )}
+              </View>
+
               {isPreflightPlaceholderSig(challenge.failedTxSig) ? (
-                // The block happened in preflight — the tx never landed, so
-                // there is no Explorer link to render. Say exactly that.
-                <View className="mt-2 min-h-11 flex-row items-center gap-1">
+                <View className="mt-2.5 flex-row items-center gap-1.5 border-t border-border/60 pt-2">
                   <ShieldX size={13} color={dangerColor} aria-hidden />
                   <Text className="shrink font-mono text-xs text-danger" numberOfLines={1}>
-                    Blocked in preflight · no tx on chain (0 lamports spent)
+                    Blocked in preflight · 0 lamports spent
                   </Text>
                 </View>
               ) : (
@@ -180,19 +202,22 @@ export function CoSignModal({
                   accessibilityRole="button"
                   accessibilityLabel="Open the failed transaction in Solana Explorer"
                   onPress={() => void openURL(explorerBase ?? getExplorerUrl(`tx/${challenge.failedTxSig}`))}
-                  className="mt-2 min-h-11 flex-row items-center gap-1 active:opacity-70"
+                  className="mt-2 flex-row items-center justify-between border-t border-border/60 pt-2 active:opacity-70"
                 >
-                  <ShieldX size={13} color={dangerColor} aria-hidden />
-                  <Text className="shrink font-mono text-xs text-danger" numberOfLines={1}>
-                    Failed tx {truncateAddress(challenge.failedTxSig, 6)}
-                  </Text>
+                  <View className="flex-row items-center gap-1.5">
+                    <ShieldX size={13} color={dangerColor} aria-hidden />
+                    <Text className="font-mono text-xs text-danger" numberOfLines={1}>
+                      Reverted tx {truncateAddress(challenge.failedTxSig, 6)}
+                    </Text>
+                  </View>
+                  <ExternalLink size={12} color={dangerColor} aria-hidden />
                 </Pressable>
               )}
             </View>
 
-            {/* (b) Why Solana blocked it — live CoinGecko red flags */}
+            {/* (3) CoinGecko Red Flags */}
             <View className="mt-3 rounded-xl border border-border bg-muted p-3">
-              <Text className="mb-2 text-[11px] font-medium text-muted-foreground">Why it was blocked</Text>
+              <Text className="mb-2 text-[11px] font-medium text-muted-foreground">CoinGecko security breakdown</Text>
               <View className="flex-row flex-wrap gap-1.5">
                 <RiskBadge kind="level" level={challenge.riskReport.level} />
                 {flags.mintable ? <RiskBadge kind="mint" active /> : null}
@@ -207,26 +232,38 @@ export function CoSignModal({
               <Text className="mt-2 text-xs font-body text-muted-foreground">Data powered by CoinGecko API</Text>
             </View>
 
-            {/* (c) Live expiry countdown */}
-            <View className="mt-3 flex-row items-baseline justify-between rounded-xl border border-border bg-muted p-3">
-              <Text className="text-[11px] font-medium text-muted-foreground">Expires in</Text>
-              <Text
-                className={cn('font-mono text-2xl', urgent ? 'text-danger' : 'text-foreground')}
-                style={{ fontVariant: ['tabular-nums'] }}
-                accessibilityLabel={`${secondsLeft} seconds remaining`}
-              >
-                {countdown}
-              </Text>
+            {/* (4) Live Countdown Progress Bar */}
+            <View className="mt-3 rounded-xl border border-border bg-muted p-3">
+              <View className="mb-2 flex-row items-baseline justify-between">
+                <Text className="text-[11px] font-medium text-muted-foreground">Attestation window</Text>
+                <Text
+                  className={cn('font-mono text-xl', urgent ? 'text-danger' : 'text-foreground')}
+                  style={{ fontVariant: [...TABULAR_NUMS] }}
+                  accessibilityLabel={`${secondsLeft} seconds remaining`}
+                >
+                  {countdown}
+                </Text>
+              </View>
+              <View className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: trackColor }}>
+                <View
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${progressPct}%`,
+                    backgroundColor: urgent ? dangerColor : primaryColor,
+                  }}
+                />
+              </View>
             </View>
 
             {approveError ? <ErrorState error={approveError} onRetry={onApprove} className="mt-3" /> : null}
           </ScrollView>
 
-          {/* (d) Decision — always visible, outside the scroll */}
+          {/* (5) Biometric Decision */}
           <View className="mt-3 gap-2">
             <Button
               variant="hardware"
               size="lg"
+              icon={<Fingerprint size={18} color={ctaColor} aria-hidden />}
               label={
                 expired
                   ? 'Request expired'
@@ -234,17 +271,17 @@ export function CoSignModal({
                     ? 'Unlocking hardware chip…'
                     : approvePhase === 'submitting'
                       ? 'Submitting co-signature…'
-                      : 'Co-sign with hardware chip (secp256r1)'
+                      : 'Approve with Fingerprint (Secp256r1)'
               }
               loading={busy}
               disabled={expired || busy}
               onPress={onApprove}
               accessibilityHint="Biometric-gated P-256 signature over the 128-byte intent"
             />
-            <Button variant="secondary" size="lg" label="Reject attack" onPress={onReject} />
+            <Button variant="secondary" size="lg" label="Block & Kill Retry" onPress={onReject} />
           </View>
           <Text className="mt-2 text-center text-xs font-body text-muted-foreground">
-            Rejecting marks the request REJECTED in the proxy and stops the agent&rsquo;s retry loop.
+            Blocking marks the request REJECTED and halts the agent’s retry loop.
           </Text>
         </Animated.View>
       </View>

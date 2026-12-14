@@ -8,46 +8,55 @@ export interface AegisMarkProps {
 }
 
 /**
- * The AEGIS mark — an angular "A" monogram (two gradient legs + crossbar and a
- * center ward tick) over a deep violet halo on the void-black canvas. Fixed
- * brand colors so the mark is identical in both themes — it IS the brand.
- * Same geometry as assets/images/icon.svg.
+ * The AEGIS mark — a sharp geometric Shield-A Crest (pointed A-chevron peak,
+ * lower shield cradle, and floating diamond ward core) over a deep violet halo
+ * on the void-black rounded canvas. 100% filled polygons, zero strokes —
+ * identical to assets/images/icon.svg, Android adaptive icon, splash, and widget.
  */
 export function AegisMark({ size = 28 }: AegisMarkProps) {
-  const gradientId = useId()
+  const topGradId = useId()
+  const baseGradId = useId()
+  const coreGradId = useId()
   const haloId = useId()
+
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessible accessibilityLabel="AEGIS logo">
+    <Svg width={size} height={size} viewBox="0 0 100 100" accessible accessibilityLabel="AEGIS logo">
       <Defs>
-        <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#C084FC" />
-          <Stop offset="0.55" stopColor="#8E05C2" />
-          <Stop offset="1" stopColor="#700B97" />
+        <LinearGradient id={topGradId} x1="0" y1="0.14" x2="0" y2="0.62">
+          <Stop offset="0" stopColor="#E0C0FF" />
+          <Stop offset="0.5" stopColor="#A855F7" />
+          <Stop offset="1" stopColor="#8E05C2" />
         </LinearGradient>
-        <RadialGradient id={haloId} cx="0.5" cy="0.42" r="0.55">
-          <Stop offset="0" stopColor="#3E065F" stopOpacity="0.55" />
+        <LinearGradient id={baseGradId} x1="0" y1="0.56" x2="0" y2="0.88">
+          <Stop offset="0" stopColor="#9812D0" />
+          <Stop offset="0.5" stopColor="#700B97" />
+          <Stop offset="1" stopColor="#4E0870" />
+        </LinearGradient>
+        <LinearGradient id={coreGradId} x1="0" y1="0.43" x2="0" y2="0.68">
+          <Stop offset="0" stopColor="#F5ECFF" />
+          <Stop offset="0.5" stopColor="#C68CFC" />
+          <Stop offset="1" stopColor="#A855F7" />
+        </LinearGradient>
+        <RadialGradient id={haloId} cx="0.5" cy="0.48" r="0.46">
+          <Stop offset="0" stopColor="#480872" stopOpacity="0.72" />
           <Stop offset="1" stopColor="#000000" stopOpacity="0" />
         </RadialGradient>
       </Defs>
-      <Rect width="24" height="24" rx="5.4" fill="#000000" />
-      <Circle cx="12" cy="10.4" r="7.4" fill={`url(#${haloId})`} />
+      <Rect width="100" height="100" rx="22" fill="#000000" />
+      <Circle cx="50" cy="48" r="46" fill={`url(#${haloId})`} />
+      <Path d="M50 14 L79 53 L68.5 60.5 L50 32.5 L31.5 60.5 L21 53 Z" fill={`url(#${topGradId})`} />
       <Path
-        d="M6.4 18.2 L12 5.4 L17.6 18.2"
-        fill="none"
-        stroke={`url(#${gradientId})`}
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M24.5 59.5 L33.5 65.8 L50 77.2 L66.5 65.8 L75.5 59.5 L69.5 71.5 L50 86.5 L30.5 71.5 Z"
+        fill={`url(#${baseGradId})`}
       />
-      <Path d="M8.7 14.6 H15.3" stroke="#C084FC" strokeWidth="1.9" strokeLinecap="round" />
-      <Path d="M12 5.4 V10.1" stroke="#C084FC" strokeWidth="1.4" strokeLinecap="round" opacity="0.85" />
+      <Path d="M50 44.5 L58 56.5 L50 67 L42 56.5 Z" fill={`url(#${coreGradId})`} />
     </Svg>
   )
 }
 
 export interface AegisLogoProps {
   markSize?: number
-  /** Wordmark size in px (Inter bold). Default 20. */
+  /** Wordmark size in px (Inter bold). Default 18. */
   textSize?: number
   className?: string
 }

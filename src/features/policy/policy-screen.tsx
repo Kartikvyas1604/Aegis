@@ -1,10 +1,12 @@
+import * as Clipboard from 'expo-clipboard'
 import Slider from '@react-native-community/slider'
 import { useState } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
-import { ScrollView, Text, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { useCSSVariable } from 'uniwind'
 import { TokenIntelCard } from './token-intel-card'
-import { ShieldCheck } from 'lucide-react-native'
+import { ClipboardPaste, ShieldCheck } from 'lucide-react-native'
+import { AegisMark } from '../../components/brand/aegis-logo'
 import { isValidMint, useTokenRisk } from './use-token-risk'
 import { getRiskyMint, getSafeTargetMint } from '../vault/vault-addresses'
 import { Button } from '../../components/ui/button'
@@ -15,48 +17,42 @@ import { useVaultProgram } from '../vault/use-vault-program'
 import { useVaultQuery } from '../vault/use-vault-query'
 import { useWallet } from '../wallet/use-wallet'
 import { runHardwareGuardedSwap } from '../../solana/swapBuilder'
-import { haptics } from '../../theme/tokens'
+import { haptics, TABULAR_NUMS } from '../../theme/tokens'
+import { cn } from '../../utils/cn'
 import { cssColorToRgba } from '../../utils/css-color'
 
 /** Fallback baseline when the vault is not initialized yet (recommended shield). */
 const DEFAULT_BASELINE = {
-  maxAutonomousUsd: 25,
+  maxAutonomousUsd: 50,
   minPoolLiquidityUsd: 10_000,
-  maxTop10HolderPct: 35,
+  maxTop10HolderPct: 80,
   blockMintable: true,
   blockFreezable: true,
 } as const
 
-/** u6 fixed-point (USD * 1e6) and percent→bps conversions. */
+/** u6 fixed-point (USD * 1e6) and percent->bps conversions. */
 const usdToE6 = (usd: number): bigint => BigInt(Math.round(usd * 1_000_000))
 const e6ToUsd = (e6: bigint): number => Number(e6) / 1_000_000
 const pctToBps = (pct: number): number => Math.round(pct * 100)
 const bpsToPct = (bps: number): number => bps / 100
 
 /**
- * Risk policy controls (spec §5B2): three policy sliders + mint/freeze block
- * toggles, sticky "Save Policy Onchain" CTA that only activates when dirty,
- * and the CoinGecko risk scanner. Baselines are the REAL onchain policy once
- * the vault exists; the draft stays local until the onchain save confirms.
+ * Risk policy controls + live CoinGecko Risk Scanner with Pre-trade Firewall
+ * Decision banner. The sticky Save bar appears only when the user edits a rule.
  */
 export function PolicyScreen() {
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
-  const ctaLabelColor = cssColorToRgba(String(useCSSVariable('--color-primary-foreground') ?? ''))
+  const ctaLabelColor = cssColorToRgba(String(useCSSVariable('--color-cta-foreground') ?? '#ffffff'))
 
-  // Share-sheet deep link (aegis://policy?mint=CA from shared text).
   const params = useLocalSearchParams<{ mint?: string }>()
   const deepLinkMint = typeof params.mint === 'string' && isValidMint(params.mint) ? params.mint : null
 
-  // Scanner — paste a CA, validate base58, fetch live CoinGecko data.
-  // The Share-Sheet deep link seeds the scanner: derive the effective scan
-  // from the URL param during render (no cascading effect).
   const [manualMint, setManualMint] = useState<string | null>(null)
   const [input, setInput] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
   const scannedMint = manualMint ?? deepLinkMint
   const risk = useTokenRisk(scannedMint)
 
-  // Real onchain vault state → saved-policy baseline.
   const vaultQuery = useVaultQuery()
   const vault = vaultQuery.data
   const savedBaseline = vault?.exists
@@ -69,10 +65,6 @@ export function PolicyScreen() {
       }
     : DEFAULT_BASELINE
 
-  // Policy draft — single state object; a new onchain baseline RESETS the
-  // draft via the keyed-reset pattern (vaultSnapshotId changes after a save
-  // or fresh fetch, and the component remounts the draft from it — no
-  // setState-in-effect).
   const [draftOverride, setDraftOverride] = useState<null | Partial<{
     maxAutonomousUsd: number
     minPoolLiquidityUsd: number
@@ -81,8 +73,6 @@ export function PolicyScreen() {
     blockFreezable: boolean
   }>>(null)
 
-  // Changing the baseline throws away the stale override (the draft re-arms
-  // from the fresh onchain values) — derived, no effect needed.
   const vaultSnapshotId = vault?.exists
     ? `${vault.maxAutonomousUsdPerHourE6}:${vault.minPoolLiquidityUsdE6}:${vault.maxTop10HolderBps}:${vault.blockMintable}:${vault.blockFreezable}`
     : 'default'
@@ -102,12 +92,8 @@ export function PolicyScreen() {
 
   const dirty = draftOverride != null
 
-  // Real onchain save via set_policy (owner-signed, MWA). The vault must
-  // exist first — the screen surfaces that honestly when it doesn't.
   const { setPolicyMutation } = useVaultProgram()
 
-  // 1-tap guarded swap (spec §5B2): the hardware chip signs the canonical
-  // intent and the wallet (fee payer) broadcasts the atomic flash-guard tx.
   const wallet = useWallet()
   const [swapPhase, setSwapPhase] = useState<'idle' | 'signing' | 'sending' | 'settled'>('idle')
   const [swapError, setSwapError] = useState<Error | null>(null)
@@ -127,7 +113,7 @@ export function PolicyScreen() {
             getTransactionSigner: (address: string, minContextSlot?: number) => never
           }
         ).getTransactionSigner(wallet.address, 0),
-        amountIn: 1_000_000n, // 1.000000 quote — the demo trade size
+        amountIn: 1_000_000n,
         targetMint: scannedMint,
       })
       setSwapPhase('settled')
@@ -152,8 +138,8 @@ export function PolicyScreen() {
       }),
   }
 
-  function scan() {
-    const value = input.trim()
+  function scanValue(raw: string) {
+    const value = raw.trim()
     if (!isValidMint(value)) {
       setInputError('That doesn’t look like a Solana address (32–44 base58 chars).')
       return
@@ -162,46 +148,72 @@ export function PolicyScreen() {
     setManualMint(value)
   }
 
-  // 1-tap presets: two devnet demo mints (REAL pools → guarded swap works)
-  // plus famous mainnet CAs (live CoinGecko intelligence; no devnet pool, so
-  // the guarded swap is disabled with an honest note instead of crashing).
+  async function pasteAndScan() {
+    void haptics.light()
+    const clip = (await Clipboard.getStringAsync()).trim()
+    if (!clip) {
+      setInputError('Clipboard is empty.')
+      return
+    }
+    const match = clip.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/)
+    const extracted = match?.[0] ?? clip
+    setInput(extracted)
+    scanValue(extracted)
+  }
+
   const presetChips: { label: string; mint: string }[] = (() => {
     const chips: { label: string; mint: string }[] = []
     try {
       const risky = getRiskyMint()
-      if (risky) chips.push({ label: 'Demo risky', mint: risky.toString() })
+      if (risky) chips.push({ label: 'Cupsey (Risky)', mint: risky.toString() })
       const safe = getSafeTargetMint()
-      if (safe) chips.push({ label: 'Demo safe', mint: safe.toString() })
+      if (safe) chips.push({ label: 'Safe Demo', mint: safe.toString() })
     } catch {
-      // Program address not configured — demo chips hidden, scanning stays.
+      // Program address not configured — demo chips hidden, mainnet scanning stays.
     }
     chips.push(
-      // All three verified live against CoinGecko's /coins endpoints.
-      { label: 'WIF', mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm' },
       { label: 'BONK', mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' },
+      { label: 'WIF', mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm' },
       { label: 'JUP', mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' },
     )
     return chips
   })()
+
   const devnetSwappable =
     scannedMint != null &&
     [getRiskyMint()?.toString(), getSafeTargetMint()?.toString()].filter(Boolean).includes(scannedMint)
 
+  const vaultHasEnoughForSwap = (vault?.quoteRaw ?? 0n) >= 1_000_000n
+
   return (
     <View className="flex-1">
       <View className="px-4 pb-1 pt-3">
-        <Text className="text-2xl font-display tracking-tight text-foreground">Policy</Text>
+        <View className="flex-row items-center gap-2.5">
+          <AegisMark size={26} />
+          <Text className="text-2xl font-display tracking-tight text-foreground">Policy & Scanner</Text>
+        </View>
         <Text className="mt-0.5 text-xs font-body text-muted-foreground">
-          The shield rules. Saves go onchain and are immutable — only your fingerprint can co-sign past them.
+          CoinGecko pre-trade scanner paired with your immutable onchain vault rules.
         </Text>
       </View>
 
-      {/* Scrollable content — the CTA stays pinned below (spec §5B2 sticky CTA) */}
-      <ScrollView showsVerticalScrollIndicator={false} className="flex-1" contentContainerStyle={{ paddingBottom: 8 }}>
-        <View className="px-4">
+      <ScrollView showsVerticalScrollIndicator={false} className="flex-1" contentContainerStyle={{ paddingBottom: 16 }}>
+        <View className="px-4 pt-2">
           {/* Scanner */}
-          <Card className="mb-3">
-            <Text className="mb-2 text-[11px] font-medium text-muted-foreground">CoinGecko risk scanner</Text>
+          <Card variant="elevated" className="mb-3">
+            <View className="mb-2 flex-row items-center justify-between">
+              <Text className="text-[11px] font-medium text-muted-foreground">CoinGecko Risk Scanner</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Paste contract address from clipboard"
+                onPress={() => void pasteAndScan()}
+                hitSlop={8}
+                className="flex-row items-center gap-1 rounded-md px-1.5 py-0.5 active:bg-muted"
+              >
+                <ClipboardPaste size={12} color={mutedColor} aria-hidden />
+                <Text className="text-[11px] font-medium text-primary">Paste</Text>
+              </Pressable>
+            </View>
             <View className="flex-row gap-2">
               <TextInput
                 value={input}
@@ -214,27 +226,41 @@ export function PolicyScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 spellCheck={false}
-                className="flex-1 rounded-lg border border-border bg-input px-3 py-2 font-mono text-xs text-foreground"
+                className="flex-1 rounded-xl border border-border bg-input px-3 py-2 font-mono text-xs text-foreground"
                 accessibilityLabel="Token contract address"
               />
-              <Button label="Scan" size="sm" onPress={() => void scan()} />
+              <Button label="Scan" size="sm" onPress={() => scanValue(input)} />
             </View>
-            {/* 1-tap presets: demo mints (real devnet pools) + verified mainnet CAs */}
-            <View className="mt-2 flex-row flex-wrap gap-1.5">
-              {presetChips.map((chip) => (
-                <Button
-                  key={chip.label}
-                  label={chip.label}
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => {
-                    void haptics.light()
-                    setInput(chip.mint)
-                    setInputError(null)
-                    setManualMint(chip.mint)
-                  }}
-                />
-              ))}
+
+            {/* 1-tap quick-scan presets */}
+            <View className="mt-2.5 flex-row flex-wrap gap-1.5">
+              {presetChips.map((chip) => {
+                const selected = scannedMint === chip.mint
+                return (
+                  <Pressable
+                    key={chip.label}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      void haptics.light()
+                      setInput(chip.mint)
+                      setInputError(null)
+                      setManualMint(chip.mint)
+                      setSwapPhase('idle')
+                      setSwapError(null)
+                      setSwapSig(null)
+                    }}
+                    className={cn(
+                      'min-h-9 justify-center rounded-full border px-3 py-1 active:opacity-80',
+                      selected ? 'border-primary bg-primary/15' : 'border-border bg-muted',
+                    )}
+                  >
+                    <Text className={cn('text-xs font-medium', selected ? 'text-primary' : 'text-foreground')}>
+                      {chip.label}
+                    </Text>
+                  </Pressable>
+                )
+              })}
             </View>
             {inputError ? <Text className="mt-1.5 text-xs font-body text-danger">{inputError}</Text> : null}
 
@@ -247,68 +273,73 @@ export function PolicyScreen() {
                   isLoading={risk.isLoading}
                   error={risk.error}
                   onRetry={risk.refetch}
+                  policy={{
+                    minPoolLiquidityUsd: draft.minPoolLiquidityUsd,
+                    maxTop10HolderPct: draft.maxTop10HolderPct,
+                    blockMintable: draft.blockMintable,
+                    blockFreezable: draft.blockFreezable,
+                  }}
                   className="mt-3"
                 />
 
-                {/* 1-tap guarded swap — hardware chip + wallet fee payer.
-                    Only enabled for mints with a REAL devnet AMM pool (the
-                    two demo mints): any other CA gets live mainnet
-                    intelligence, but the swap would revert with "Account not
-                    found" — say so instead of crashing. */}
                 {vault?.exists && risk.report ? (
                   <View className="mt-3">
                     {devnetSwappable ? (
-                      <>
-                        <Button
-                          label={
-                            swapPhase === 'idle'
-                              ? 'Guarded swap · 1.00 (hardware chip)'
-                              : swapPhase === 'signing'
-                                ? 'Approve on the hardware chip…'
-                                : swapPhase === 'sending'
-                                  ? 'Broadcasting atomic swap…'
-                                  : 'Settled onchain ✓'
-                          }
-                          icon={<ShieldCheck size={16} color={ctaLabelColor} aria-hidden />}
-                          loading={swapPhase === 'signing' || swapPhase === 'sending'}
-                          disabled={swapPhase !== 'idle'}
-                          onPress={() => void guardedSwap()}
-                          className="w-full"
-                        />
-                        {swapError ? (
-                          <ErrorState error={swapError} onRetry={() => void guardedSwap()} className="mt-2" />
-                        ) : null}
-                        {swapSig ? (
-                          <Text className="mt-1 text-center font-mono text-[11px] text-success" numberOfLines={1}>
-                            {swapSig.slice(0, 18)}… settled ✓
+                      vaultHasEnoughForSwap ? (
+                        <>
+                          <Button
+                            variant="hardware"
+                            label={
+                              swapPhase === 'idle'
+                                ? 'Guarded swap · 1.00 USDC (chip co-sign)'
+                                : swapPhase === 'signing'
+                                  ? 'Approve on the hardware chip…'
+                                  : swapPhase === 'sending'
+                                    ? 'Broadcasting atomic swap…'
+                                    : 'Settled onchain ✓'
+                            }
+                            icon={<ShieldCheck size={16} color={ctaLabelColor} aria-hidden />}
+                            loading={swapPhase === 'signing' || swapPhase === 'sending'}
+                            disabled={swapPhase !== 'idle'}
+                            onPress={() => void guardedSwap()}
+                            className="w-full"
+                          />
+                          {swapError ? (
+                            <ErrorState error={swapError} onRetry={() => void guardedSwap()} className="mt-2" />
+                          ) : null}
+                          {swapSig ? (
+                            <Text className="mt-1.5 text-center font-mono text-[11px] text-success" numberOfLines={1}>
+                              {swapSig.slice(0, 18)}… settled ✓
+                            </Text>
+                          ) : null}
+                        </>
+                      ) : (
+                        <View className="rounded-xl border border-warning/30 bg-warning/10 p-2.5">
+                          <Text className="text-center text-xs font-body text-warning">
+                            Vault holds 0 USDC — deposit on Vault Home to run a 1.00 USDC hardware-guarded swap.
                           </Text>
-                        ) : null}
-                      </>
+                        </View>
+                      )
                     ) : (
-                      <Text className="text-center text-xs font-body text-warning">
-                        Live mainnet intelligence only — the devnet demo has AMM pools for the two demo tokens, so the
-                        hardware-guarded swap is enabled for those.
-                      </Text>
+                      <View className="self-center rounded-full border border-border bg-muted px-3 py-1.5">
+                        <Text className="text-xs font-body text-muted-foreground">
+                          Mainnet scan only · swap devnet pools above
+                        </Text>
+                      </View>
                     )}
-                    {risk.report.level === 'blocked' ? (
-                      <Text className="mt-1 text-center text-[11px] font-body text-danger">
-                        This token tripped the policy — the chip signature will NOT bypass the vault: the swap reverts
-                        unless you co-sign, and the vault still enforces the hard cap.
-                      </Text>
-                    ) : null}
                   </View>
                 ) : null}
               </>
             ) : (
-              <Text className="mt-2 text-xs font-body text-muted-foreground">
-                Paste any Solana CA to see live CoinGecko security data before you touch it.
+              <Text className="mt-3 text-xs font-body text-muted-foreground">
+                Tap a preset above or share any Solana CA from X, DexScreener, or Telegram directly to AEGIS.
               </Text>
             )}
           </Card>
 
           {/* Policy controls */}
           <Card className="mb-3">
-            <Text className="mb-3 text-[11px] font-medium text-muted-foreground">Autonomous guardrails</Text>
+            <Text className="mb-3 text-[11px] font-medium text-muted-foreground">Autonomous Guardrails</Text>
 
             <PolicySliderRow
               label="Max autonomous per hour"
@@ -364,41 +395,49 @@ export function PolicyScreen() {
         </View>
       </ScrollView>
 
-      {/* Sticky save CTA — activates only when dirty AND the vault exists */}
-      <View className="border-t border-border bg-background px-4 pb-3 pt-2">
-        {vault && !vault.exists ? (
-          <>
-            <Text className="text-center text-xs font-body text-warning">
-              Deploy your vault first (Onboarding → Step 3) — the policy lives on the vault account.
-            </Text>
-            <Button
-              label="Go to onboarding"
-              variant="secondary"
-              className="mt-2 w-full"
-              onPress={() => {
-                router.push('/onboarding')
-              }}
-            />
-          </>
-        ) : (
-          <>
-            <Button
-              label={savePolicyMutation.isPending ? 'Saving policy onchain…' : 'Save Policy Onchain'}
-              disabled={!dirty || savePolicyMutation.isPending}
-              onPress={() => {
-                void haptics.medium()
-                savePolicyMutation.mutate()
-              }}
-              className="w-full"
-            />
-            {!dirty && !savePolicyMutation.isError ? (
-              <Text className="mt-1.5 text-center text-xs font-body text-muted-foreground">
-                Draft matches the active policy. Touch a control to edit.
+      {/* Sticky save bar — only shown when dirty, uninitialized, or errored */}
+      {(dirty || (vault && !vault.exists) || savePolicyMutation.isError) ? (
+        <View className="border-t border-border bg-card px-4 pb-3 pt-2.5">
+          {vault && !vault.exists ? (
+            <>
+              <Text className="text-center text-xs font-body text-warning">
+                Deploy your vault first — the policy lives on the vault account.
               </Text>
-            ) : null}
-          </>
-        )}
-      </View>
+              <Button
+                label="Open Onboarding"
+                variant="secondary"
+                className="mt-2 w-full"
+                onPress={() => {
+                  router.push('/onboarding')
+                }}
+              />
+            </>
+          ) : (
+            <View className="flex-row gap-2">
+              {dirty && !savePolicyMutation.isPending ? (
+                <Button
+                  label="Discard"
+                  variant="secondary"
+                  onPress={() => {
+                    void haptics.light()
+                    setDraftOverride(null)
+                  }}
+                />
+              ) : null}
+              <Button
+                label={savePolicyMutation.isPending ? 'Saving onchain…' : 'Save Policy Onchain'}
+                disabled={!dirty || savePolicyMutation.isPending}
+                loading={savePolicyMutation.isPending}
+                onPress={() => {
+                  void haptics.medium()
+                  savePolicyMutation.mutate()
+                }}
+                className="flex-1"
+              />
+            </View>
+          )}
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -415,13 +454,13 @@ interface PolicySliderRowProps {
 
 function PolicySliderRow({ label, value, format, min, max, step, onChange }: PolicySliderRowProps) {
   const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
-  const trackColor = cssColorToRgba(String(useCSSVariable('--color-muted') ?? ''))
+  const trackColor = cssColorToRgba(String(useCSSVariable('--color-secondary') ?? ''))
 
   return (
     <View className="mb-3" accessibilityLabel={`${label}: ${format(value)}`}>
       <View className="mb-1 flex-row items-baseline justify-between">
-        <Text className="text-[11px] font-medium text-muted-foreground">{label}</Text>
-        <Text className="font-mono text-sm text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
+        <Text className="text-xs font-medium text-muted-foreground">{label}</Text>
+        <Text className="font-mono text-sm text-foreground" style={{ fontVariant: [...TABULAR_NUMS] }}>
           {format(value)}
         </Text>
       </View>
@@ -451,9 +490,9 @@ interface PolicyToggleRowProps {
 
 function PolicyToggleRow({ label, description, value, onChange }: PolicyToggleRowProps) {
   return (
-    <View className="flex-row items-center justify-between gap-3 rounded-xl border border-border bg-muted p-3">
+    <View className="flex-row items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted p-3">
       <View className="flex-1">
-        <Text className="text-sm font-body text-foreground">{label}</Text>
+        <Text className="text-sm font-medium text-foreground">{label}</Text>
         <Text className="text-xs font-body text-muted-foreground">{description}</Text>
       </View>
       <Toggle value={value} onValueChange={onChange} accessibilityLabel={label} />

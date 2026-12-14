@@ -1,5 +1,13 @@
 import { getExpoPublicEnvVariable } from '../utils/env'
-import type { ActivityEvent, CoSignChallenge, CoSignStatus, OhlcvPoint, ProxyErrorBody, RiskReport } from './types'
+import type {
+  ActivityEvent,
+  CoSignChallenge,
+  CoSignStatus,
+  OhlcvPoint,
+  ProxyErrorBody,
+  RiskReport,
+  VaultSummary,
+} from './types'
 
 /**
  * The ONLY network dependency of the app besides Solana RPC: aegis-proxy
@@ -200,8 +208,18 @@ export const proxyClient = {
     })
   },
 
-  async health(): Promise<{ ok: boolean }> {
-    return request<{ ok: boolean }>('/health', { timeoutMs: 5_000 })
+  /** Live vault summary + CoinGecko owner PnL. */
+  vaultSummary(vaultPubkey: string): Promise<VaultSummary> {
+    return request<VaultSummary>(`/api/vault-summary?vault=${encodeURIComponent(vaultPubkey)}`)
+  },
+
+  /** Live agent worker connectivity from the proxy relay. */
+  agentStatus(): Promise<{ online: boolean }> {
+    return request<{ online: boolean }>('/api/agent/status', { timeoutMs: 5_000 })
+  },
+
+  async health(): Promise<{ ok: boolean; agentOnline?: boolean }> {
+    return request<{ ok: boolean; agentOnline?: boolean }>('/health', { timeoutMs: 5_000 })
   },
 }
 
@@ -213,6 +231,7 @@ export type ProxySocketEvent =
   | { type: 'COSIGN_EXECUTED'; id: string; txSig: string }
   | { type: 'COSIGN_REJECTED'; id: string }
   | { type: 'PRICE_UPDATE'; mint: string; priceUsd: number }
+  | { type: 'AGENT_STATE'; agentOnline: boolean }
 
 type Listener = (event: ProxySocketEvent) => void
 
@@ -281,7 +300,7 @@ export class ProxySocket {
     ws.onerror = () => {
       ws.close()
     }
-    })
+    })()
   }
 
   private scheduleReconnect() {

@@ -21,7 +21,7 @@
       --color-secondary: #120218;
       --color-accent: #17011f;
       --color-input: #07010b;
-      --color-border: #363636;
+      --color-border: #261835;
 
       /* text */
       --color-foreground: #f5f2fa;
@@ -35,6 +35,7 @@
       --color-primary: #a855f7;
       --color-primary-foreground: #0d0013;
       --color-primary-strong: #8e05c2;
+      --color-cta-foreground: #ffffff;
       --color-ring: #a855f7;
       --color-success: #4ade80;
       --color-warning: #fbbf24;
@@ -73,6 +74,7 @@
       --color-primary: #7a0aa8;
       --color-primary-foreground: #ffffff;
       --color-primary-strong: #8e05c2;
+      --color-cta-foreground: #ffffff;
       --color-ring: #7a0aa8;
       --color-success: #15803d;
       --color-warning: #a16207;

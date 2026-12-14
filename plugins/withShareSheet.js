@@ -2,11 +2,6 @@
  * Expo config plugin — Android Share-Sheet (spec §5B2): sharing any text
  * (Solana CA, x.com/t.me/dexscreener/pump.fun URL) with AEGIS opens the app's
  * Policy risk scanner with the extracted mint deep-linked.
- *
- * 1. Adds an ACTION_SEND text/plain intent-filter on MainActivity.
- * 2. Patches MainActivity to extract the shared text, pull a base58 mint out
- *    of it, and fire an internal `aegis://policy?mint=...` VIEW intent that
- *    expo-router handles natively (no JS bridge plumbing needed).
  */
 const { createRunOncePlugin, withDangerousMod } = require('expo/config-plugins')
 const fs = require('fs')
@@ -16,6 +11,8 @@ const withShareSheetFiles = (config) =>
   withDangerousMod(config, ['android', async (config) => {
     const projectRoot = config.modRequest.projectRoot
     const androidMain = path.join(projectRoot, 'android', 'app', 'src', 'main')
+    const pkg = config.android?.package || 'xyz.aegis.firewall'
+    const pkgSegments = pkg.split('.')
 
     // 1. Manifest: ACTION_SEND filter on the launcher activity.
     const manifestPath = path.join(androidMain, 'AndroidManifest.xml')
@@ -23,34 +20,32 @@ const withShareSheetFiles = (config) =>
       let manifest = fs.readFileSync(manifestPath, 'utf8')
       if (!manifest.includes('android.intent.action.SEND')) {
         const sendFilter = [
-          '        <intent-filter>',
-          '          <action android:name="android.intent.action.SEND" />',
-          '          <category android:name="android.intent.category.DEFAULT" />',
-          '          <data android:mimeType="text/plain" />',
-          '        </intent-filter>',
+          '      <intent-filter>',
+          '        <action android:name="android.intent.action.SEND"/>',
+          '        <category android:name="android.intent.category.DEFAULT"/>',
+          '        <data android:mimeType="text/plain"/>',
           '      </intent-filter>',
         ].join('\n')
-        // attach to the first <intent-filter>'s parent activity (MainActivity)
         const anchor = manifest.indexOf('</intent-filter>')
         if (anchor >= 0) {
           const insertAt = anchor + '</intent-filter>'.length
-          manifest = manifest.slice(0, insertAt) + '\n' + sendFilter.replace('      </intent-filter>', '') + manifest.slice(insertAt)
+          manifest = manifest.slice(0, insertAt) + '\n' + sendFilter + manifest.slice(insertAt)
         }
         fs.writeFileSync(manifestPath, manifest)
       }
     }
 
     // 2. MainActivity: extract mint from shared text and deep-link into policy.
-    const activityPath = path.join(androidMain, 'java', 'com', 'anonymous', 'aegis', 'MainActivity.kt')
+    const activityPath = path.join(androidMain, 'java', ...pkgSegments, 'MainActivity.kt')
     if (fs.existsSync(activityPath) && !fs.readFileSync(activityPath, 'utf8').includes('handleSharedText')) {
       const src = fs.readFileSync(activityPath, 'utf8')
       const patched = src
         .replace(
-          "import android.os.Build",
-          "import android.content.Intent\nimport android.net.Uri\nimport android.os.Build",
+          'import android.os.Build',
+          'import android.content.Intent\nimport android.net.Uri\nimport android.os.Build',
         )
         .replace(
-          "  override fun onCreate(savedInstanceState: Bundle?) {",
+          '  override fun onCreate(savedInstanceState: Bundle?) {',
           `  /** Shared text (CA or a social URL) -> aegis://policy?mint=<CA> deep link (spec 5B2). */
   private val BASE58 = Regex("[1-9A-HJ-NP-Za-km-z]{32,44}")
 
@@ -65,10 +60,15 @@ const withShareSheetFiles = (config) =>
     }
   }
 
-  override fun onCreate(savedInstanceState: Bundle?) {
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
     handleSharedText(intent)
-            // original onCreate body continues below`)
-        fs.writeFileSync(activityPath, patched)
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    handleSharedText(intent)`,
+        )
+      fs.writeFileSync(activityPath, patched)
     }
     return config
   }])

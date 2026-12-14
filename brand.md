@@ -48,12 +48,13 @@ Utilities are generated straight from the variables: `bg-background`, `bg-card`,
 --color-secondary: #120218;
 --color-accent: #17011F;
 --color-input: #07010B;
---color-border: #363636;
+--color-border: #261835;
 --color-foreground: #F5F2FA;
 --color-muted-foreground: #9B8FAD;
 --color-primary: #A855F7;
 --color-primary-foreground: #0D0013;
 --color-primary-strong: #8E05C2;
+--color-cta-foreground: #FFFFFF;
 --color-ring: #A855F7;
 --color-success: #4ADE80;
 --color-warning: #FBBF24;
@@ -109,7 +110,7 @@ The earlier decorative pairing (Caesar Dressing + Xanh Mono) was retired at the 
 
 ### Logo
 
-The wordmark is now a designed lockup — `AegisLogo` (`src/components/brand/aegis-logo.tsx`): an **angular "A" monogram** (two gradient legs + crossbar + center ward tick) over a deep-violet halo on the void-black rounded square (`AegisMark`, pure SVG, fixed brand colors identical in both themes) beside "AEGIS" set in Inter bold with wide tracking. The same geometry ships as the app icon (`assets/images/icon.svg` → `icon.png`, wired in `app.json` with a `#000000` adaptive-icon background). Don't re-typeset the wordmark in other fonts — use the lockup component.
+The wordmark is now a designed lockup — `AegisLogo` (`src/components/brand/aegis-logo.tsx`): a sharp **Shield-A Crest** (pointed A-chevron peak, lower shield cradle, and floating diamond ward core in filled polygons) over a deep-violet halo on the void-black rounded square (`AegisMark`, pure SVG, fixed brand colors identical in both themes) beside "AEGIS" set in Inter bold with wide tracking. The same geometry ships as the app icon (`assets/images/icon.svg` → `icon.png`), Android adaptive foreground (`adaptive-foreground.png`), Android splash screen (`splash-icon.png`), MWA identity icon (`/identity-icon.png`), and the home-screen widget vector (`ic_aegis_mark.xml`). Don't re-typeset the wordmark in other fonts — use the lockup component.
 
 ### Type scale (recommended)
 

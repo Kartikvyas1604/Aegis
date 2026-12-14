@@ -8,19 +8,19 @@ type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'hardware'
 type Size = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  primary: 'bg-primary text-primary-foreground',
-  secondary: 'border border-border bg-transparent text-foreground',
+  primary: 'bg-primary-strong text-cta-foreground',
+  secondary: 'border border-border bg-secondary/40 text-foreground',
   danger: 'bg-destructive text-destructive-foreground',
   ghost: 'bg-transparent text-foreground',
-  hardware: 'bg-hardware text-primary-foreground',
+  hardware: 'border border-accent-b/50 bg-primary-strong text-cta-foreground',
 }
 
 const ACTIVE_CLASSES: Record<Variant, string> = {
-  primary: 'active:bg-primary/90',
-  secondary: 'active:bg-muted',
+  primary: 'active:bg-primary-strong/85',
+  secondary: 'active:bg-secondary',
   danger: 'active:bg-destructive/85',
   ghost: 'active:bg-muted',
-  hardware: 'active:bg-hardware/85',
+  hardware: 'active:bg-primary-strong/85',
 }
 
 const SIZE_CLASSES: Record<Size, string> = {
@@ -31,19 +31,19 @@ const SIZE_CLASSES: Record<Size, string> = {
 }
 
 const SPINNER_VARIANT_COLOR: Record<Variant, string> = {
-  primary: '--color-primary-foreground',
+  primary: '--color-cta-foreground',
   secondary: '--color-foreground',
   danger: '--color-destructive-foreground',
   ghost: '--color-foreground',
-  hardware: '--color-primary-foreground',
+  hardware: '--color-cta-foreground',
 }
 
 const LABEL_CLASSES: Record<Variant, string> = {
-  primary: 'text-primary-foreground',
-  secondary: 'text-foreground',
-  danger: 'text-destructive-foreground',
-  ghost: 'text-foreground',
-  hardware: 'text-primary-foreground',
+  primary: 'text-cta-foreground font-semibold',
+  secondary: 'text-foreground font-medium',
+  danger: 'text-destructive-foreground font-semibold',
+  ghost: 'text-foreground font-medium',
+  hardware: 'text-cta-foreground font-semibold',
 }
 
 export interface ButtonProps {
@@ -110,7 +110,7 @@ export function Button({
       ) : (
         icon
       )}
-      <Text className={cn('text-sm font-medium', LABEL_CLASSES[variant])}>{label}</Text>
+      <Text className={cn('text-sm', LABEL_CLASSES[variant])}>{label}</Text>
     </Pressable>
   )
 }

@@ -13,9 +13,14 @@
     "android": {
       "package": "xyz.aegis.firewall",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/icon.png",
+        "foregroundImage": "./assets/images/adaptive-foreground.png",
         "backgroundColor": "#000000"
       }
+    },
+    "splash": {
+      "image": "./assets/images/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
     },
     "plugins": [
       [
@@ -25,7 +30,10 @@
           "skipOnboarding": true
         }
       ],
-      "expo-router"
+      "expo-router",
+      "./plugins/withAegisBrand.js",
+      "./plugins/withAegisWidget.js",
+      "./plugins/withShareSheet.js"
     ]
   }
 }

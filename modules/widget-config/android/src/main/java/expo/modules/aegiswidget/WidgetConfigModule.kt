@@ -53,7 +53,7 @@ class WidgetConfigModule : Module() {
 
   /** Explicit component name — the provider lives in the app package. */
   private fun sendRefresh(context: Context) {
-    val intent = Intent(ACTION_REFRESH).setClassName(
+    val intent = Intent("${context.packageName}.widget.REFRESH").setClassName(
       context,
       "${context.packageName}.widget.AegisWidgetProvider",
     )

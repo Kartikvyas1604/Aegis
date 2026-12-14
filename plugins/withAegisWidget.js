@@ -1,10 +1,9 @@
 /**
  * Expo config plugin — GATE 4/5 native widget integration.
  *
- * During `expo prebuild` this copies the hand-authored AegisWidgetProvider
- * (Kotlin), the widget layout, the widget metadata, and registers the widget
- * receiver in AndroidManifest.xml — so a fresh clone builds the home-screen
- * widget without manual steps.
+ * Syncs AegisWidgetProvider (Kotlin), the rounded Void Violet widget layout
+ * + drawable, widget metadata, and registers the receiver in AndroidManifest.xml
+ * using the configured Android package (`config.android.package`).
  */
 const { createRunOncePlugin, withDangerousMod } = require('expo/config-plugins')
 const fs = require('fs')
@@ -12,27 +11,43 @@ const path = require('path')
 
 const WIDGET_DIR = path.resolve(__dirname, 'withAegisWidget', 'widget')
 
-function copyIfMissing(from, to) {
-  if (fs.existsSync(to)) return
+function syncFile(from, to, transform) {
   fs.mkdirSync(path.dirname(to), { recursive: true })
-  fs.copyFileSync(from, to)
+  const raw = fs.readFileSync(from, 'utf8')
+  const content = transform ? transform(raw) : raw
+  fs.writeFileSync(to, content, 'utf8')
 }
 
 const withAegisWidgetFiles = (config) =>
   withDangerousMod(config, ['android', async (config) => {
     const projectRoot = config.modRequest.projectRoot
     const androidMain = path.join(projectRoot, 'android', 'app', 'src', 'main')
+    const pkg = config.android?.package || 'xyz.aegis.firewall'
+    const pkgSegments = pkg.split('.')
 
-    // 1. Kotlin provider + layout + widget metadata.
-    copyIfMissing(
+    // 1. Kotlin provider + layout + drawable + widget metadata.
+    syncFile(
       path.join(WIDGET_DIR, 'AegisWidgetProvider.kt'),
-      path.join(androidMain, 'java', 'com', 'anonymous', 'aegis', 'widget', 'AegisWidgetProvider.kt'),
+      path.join(androidMain, 'java', ...pkgSegments, 'widget', 'AegisWidgetProvider.kt'),
+      (src) =>
+        src
+          .replace(/package\s+[\w.]+\.widget\b/, `package ${pkg}.widget`)
+          .replace(/import\s+[\w.]+\.R$/m, `import ${pkg}.R`)
+          .replace(/const val ACTION_REFRESH = "[^"]+"/, `const val ACTION_REFRESH = "${pkg}.widget.REFRESH"`),
     )
-    copyIfMissing(
+    syncFile(
       path.join(WIDGET_DIR, 'aegis_widget.xml'),
       path.join(androidMain, 'res', 'layout', 'aegis_widget.xml'),
     )
-    copyIfMissing(
+    syncFile(
+      path.join(WIDGET_DIR, 'aegis_widget_bg.xml'),
+      path.join(androidMain, 'res', 'drawable', 'aegis_widget_bg.xml'),
+    )
+    syncFile(
+      path.join(WIDGET_DIR, 'ic_aegis_mark.xml'),
+      path.join(androidMain, 'res', 'drawable', 'ic_aegis_mark.xml'),
+    )
+    syncFile(
       path.join(WIDGET_DIR, 'aegis_widget_info.xml'),
       path.join(androidMain, 'res', 'xml', 'aegis_widget_info.xml'),
     )
@@ -52,8 +67,7 @@ const withAegisWidgetFiles = (config) =>
       }
     }
 
-    // 3. Register the receiver in AndroidManifest.xml (idempotent file edit —
-    // survives any mod ordering because it runs on the serialized file).
+    // 3. Register the receiver in AndroidManifest.xml (idempotent file edit).
     const manifestPath = path.join(androidMain, 'AndroidManifest.xml')
     if (fs.existsSync(manifestPath)) {
       let manifest = fs.readFileSync(manifestPath, 'utf8')
@@ -62,7 +76,7 @@ const withAegisWidgetFiles = (config) =>
           '    <receiver android:name=".widget.AegisWidgetProvider" android:exported="false" android:label="AEGIS Vault Guard">',
           '      <intent-filter>',
           '        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />',
-          '        <action android:name="com.anonymous.aegis.widget.REFRESH" />',
+          `        <action android:name="${pkg}.widget.REFRESH" />`,
           '      </intent-filter>',
           '      <meta-data android:name="android.appwidget.provider" android:resource="@xml/aegis_widget_info" />',
           '    </receiver>',
