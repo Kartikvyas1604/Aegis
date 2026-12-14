@@ -204,6 +204,9 @@ importers:
       '@solana-mobile/mobile-wallet-adapter-protocol':
         specifier: ^3.0.2
         version: 3.0.2(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(typescript@6.0.3)
+      '@solana-mobile/skr-genesis-token':
+        specifier: ^1.0.1
+        version: 1.0.1(@solana/kit@8.6.0(typescript@6.0.3))
       '@solana/codecs-core':
         specifier: 8.6.0
         version: 8.6.0(typescript@6.0.3)
@@ -1569,6 +1572,12 @@ packages:
     peerDependenciesMeta:
       react-native:
         optional: true
+
+  '@solana-mobile/skr-genesis-token@1.0.1':
+    resolution: {integrity: sha512-8DqnX0/euzWPVIGcsvR7QrKeNzApO8zBw8fRy+HTm1Nzbpn7M5O09YDSJKT7IsSjRLdmO1rpdnu8xMg03O+ZDg==}
+    engines: {node: '>=20.18.0'}
+    peerDependencies:
+      '@solana/kit': '>=5.0.0'
 
   '@solana/accounts@8.6.0':
     resolution: {integrity: sha512-yIcrKjbUXzs1K6KkcRJfAHFOsn8Jpp9AeczcHOHQoBv11AxHM5KmdCTv8rnv7OObq696sd3gpbamVxtqnL0meQ==}
@@ -6872,6 +6881,10 @@ snapshots:
       - fastestsmallesttextencoderdecoder
       - typescript
       - utf-8-validate
+
+  '@solana-mobile/skr-genesis-token@1.0.1(@solana/kit@8.6.0(typescript@6.0.3))':
+    dependencies:
+      '@solana/kit': 8.6.0(typescript@6.0.3)
 
   '@solana/accounts@8.6.0(typescript@6.0.3)':
     dependencies:

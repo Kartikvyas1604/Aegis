@@ -1,4 +1,4 @@
-package com.anonymous.aegis.widget
+package xyz.aegis.firewall.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -9,7 +9,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.widget.RemoteViews
-import com.anonymous.aegis.R
+import xyz.aegis.firewall.R
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder

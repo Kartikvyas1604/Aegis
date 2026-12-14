@@ -41,6 +41,26 @@ export function getQuoteMint(): Address | null {
   }
 }
 
+/** Devnet demo mints with REAL AMM pools (guarded-swap targets). */
+export function getRiskyMint(): Address | null {
+  return getOptionalMint('EXPO_PUBLIC_RISKY_MINT')
+}
+
+/** The "safe" agent target — second devnet AMM pool, CoinGecko-mapped to WIF. */
+export function getSafeTargetMint(): Address | null {
+  return getOptionalMint('EXPO_PUBLIC_SAFE_TARGET_MINT')
+}
+
+function getOptionalMint(envName: string): Address | null {
+  const raw = getExpoPublicEnvVariable(envName)
+  if (!raw) return null
+  try {
+    return address(raw)
+  } catch {
+    throw new Error(`${envName} is not a valid Solana address: ${raw}`)
+  }
+}
+
 /**
  * Vault PDA: seeds `["vault", owner]` (Anchor convention — keep in step with
  * aegis_vault/src/lib.rs when GATE 2 lands).

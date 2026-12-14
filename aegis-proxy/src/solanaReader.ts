@@ -33,6 +33,13 @@ export interface VaultSummary {
   nonce: number
   pendingSwapActive: boolean
   blockedCount: number
+  /** Live CoinGecko wallet PnL for the vault owner (null when unavailable). */
+  ownerPnl: {
+    pnlUsd: number | null
+    totalUsd: number | null
+    realizedUsd: number | null
+    unrealizedUsd: number | null
+  } | null
   updatedAt: string
 }
 
@@ -140,6 +147,17 @@ export class SolanaReader {
     const vaultUsd = balance > 0n ? (Number(balance) / Number(decimals)) * price : 0
     const now = await this.clockUnixTimestamp()
     const windowRemainingSeconds = Math.max(0, 3_600 - Math.max(0, now - state.windowStartTs))
+    // Live CoinGecko wallet PnL for the vault owner — optional enrichment:
+    // a PnL endpoint failure must never fail the summary, absence is honest.
+    const ownerPnl = await cg
+      .walletPnl(state.owner)
+      .then((pnl) => ({
+        pnlUsd: pnl.pnl_usd ?? null,
+        totalUsd: pnl.total_usd ?? null,
+        realizedUsd: pnl.realized_usd ?? null,
+        unrealizedUsd: pnl.unrealized_usd ?? null,
+      }))
+      .catch(() => null)
     return {
       vault,
       owner: state.owner,
@@ -153,6 +171,7 @@ export class SolanaReader {
       nonce: state.nonce,
       pendingSwapActive: state.pendingSwapActive,
       blockedCount: 0, // filled by routes from the audit table
+      ownerPnl,
       updatedAt: new Date().toISOString(),
     }
   }

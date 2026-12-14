@@ -6,6 +6,7 @@ import { useCSSVariable } from 'uniwind'
 import { TokenIntelCard } from './token-intel-card'
 import { ShieldCheck } from 'lucide-react-native'
 import { isValidMint, useTokenRisk } from './use-token-risk'
+import { getRiskyMint, getSafeTargetMint } from '../vault/vault-addresses'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { ErrorState } from '../../components/ui/states'
@@ -161,6 +162,31 @@ export function PolicyScreen() {
     setManualMint(value)
   }
 
+  // 1-tap presets: two devnet demo mints (REAL pools → guarded swap works)
+  // plus famous mainnet CAs (live CoinGecko intelligence; no devnet pool, so
+  // the guarded swap is disabled with an honest note instead of crashing).
+  const presetChips: { label: string; mint: string }[] = (() => {
+    const chips: { label: string; mint: string }[] = []
+    try {
+      const risky = getRiskyMint()
+      if (risky) chips.push({ label: 'Demo risky', mint: risky.toString() })
+      const safe = getSafeTargetMint()
+      if (safe) chips.push({ label: 'Demo safe', mint: safe.toString() })
+    } catch {
+      // Program address not configured — demo chips hidden, scanning stays.
+    }
+    chips.push(
+      // All three verified live against CoinGecko's /coins endpoints.
+      { label: 'WIF', mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm' },
+      { label: 'BONK', mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' },
+      { label: 'JUP', mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' },
+    )
+    return chips
+  })()
+  const devnetSwappable =
+    scannedMint != null &&
+    [getRiskyMint()?.toString(), getSafeTargetMint()?.toString()].filter(Boolean).includes(scannedMint)
+
   return (
     <View className="flex-1">
       <View className="px-4 pb-1 pt-3">
@@ -193,6 +219,23 @@ export function PolicyScreen() {
               />
               <Button label="Scan" size="sm" onPress={() => void scan()} />
             </View>
+            {/* 1-tap presets: demo mints (real devnet pools) + verified mainnet CAs */}
+            <View className="mt-2 flex-row flex-wrap gap-1.5">
+              {presetChips.map((chip) => (
+                <Button
+                  key={chip.label}
+                  label={chip.label}
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => {
+                    void haptics.light()
+                    setInput(chip.mint)
+                    setInputError(null)
+                    setManualMint(chip.mint)
+                  }}
+                />
+              ))}
+            </View>
             {inputError ? <Text className="mt-1.5 text-xs font-body text-danger">{inputError}</Text> : null}
 
             {scannedMint ? (
@@ -207,33 +250,46 @@ export function PolicyScreen() {
                   className="mt-3"
                 />
 
-                {/* 1-tap guarded swap — hardware chip + wallet fee payer */}
+                {/* 1-tap guarded swap — hardware chip + wallet fee payer.
+                    Only enabled for mints with a REAL devnet AMM pool (the
+                    two demo mints): any other CA gets live mainnet
+                    intelligence, but the swap would revert with "Account not
+                    found" — say so instead of crashing. */}
                 {vault?.exists && risk.report ? (
                   <View className="mt-3">
-                    <Button
-                      label={
-                        swapPhase === 'idle'
-                          ? 'Guarded swap · 1.00 (hardware chip)'
-                          : swapPhase === 'signing'
-                            ? 'Approve on the hardware chip…'
-                            : swapPhase === 'sending'
-                              ? 'Broadcasting atomic swap…'
-                              : 'Settled onchain ✓'
-                      }
-                      icon={<ShieldCheck size={16} color={ctaLabelColor} aria-hidden />}
-                      loading={swapPhase === 'signing' || swapPhase === 'sending'}
-                      disabled={swapPhase !== 'idle'}
-                      onPress={() => void guardedSwap()}
-                      className="w-full"
-                    />
-                    {swapError ? (
-                      <ErrorState error={swapError} onRetry={() => void guardedSwap()} className="mt-2" />
-                    ) : null}
-                    {swapSig ? (
-                      <Text className="mt-1 text-center font-mono text-[11px] text-success" numberOfLines={1}>
-                        {swapSig.slice(0, 18)}… settled ✓
+                    {devnetSwappable ? (
+                      <>
+                        <Button
+                          label={
+                            swapPhase === 'idle'
+                              ? 'Guarded swap · 1.00 (hardware chip)'
+                              : swapPhase === 'signing'
+                                ? 'Approve on the hardware chip…'
+                                : swapPhase === 'sending'
+                                  ? 'Broadcasting atomic swap…'
+                                  : 'Settled onchain ✓'
+                          }
+                          icon={<ShieldCheck size={16} color={ctaLabelColor} aria-hidden />}
+                          loading={swapPhase === 'signing' || swapPhase === 'sending'}
+                          disabled={swapPhase !== 'idle'}
+                          onPress={() => void guardedSwap()}
+                          className="w-full"
+                        />
+                        {swapError ? (
+                          <ErrorState error={swapError} onRetry={() => void guardedSwap()} className="mt-2" />
+                        ) : null}
+                        {swapSig ? (
+                          <Text className="mt-1 text-center font-mono text-[11px] text-success" numberOfLines={1}>
+                            {swapSig.slice(0, 18)}… settled ✓
+                          </Text>
+                        ) : null}
+                      </>
+                    ) : (
+                      <Text className="text-center text-xs font-body text-warning">
+                        Live mainnet intelligence only — the devnet demo has AMM pools for the two demo tokens, so the
+                        hardware-guarded swap is enabled for those.
                       </Text>
-                    ) : null}
+                    )}
                     {risk.report.level === 'blocked' ? (
                       <Text className="mt-1 text-center text-[11px] font-body text-danger">
                         This token tripped the policy — the chip signature will NOT bypass the vault: the swap reverts

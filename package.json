@@ -44,6 +44,7 @@
     "@expo/metro-runtime": "~58.0.15",
     "@react-native-community/slider": "5.2.1",
     "@solana-mobile/mobile-wallet-adapter-protocol": "^3.0.2",
+    "@solana-mobile/skr-genesis-token": "^1.0.1",
     "@solana/codecs-core": "8.6.0",
     "@solana/kit": "^8.4.0",
     "@solana/transaction-confirmation": "^8.4.0",

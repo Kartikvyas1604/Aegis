@@ -1,35 +1,25 @@
-import { address, type Address } from '@solana/kit'
-import { getExpoPublicEnvVariable } from '../../utils/env'
-
 /**
- * Seeker Genesis Token (SGT) check — spec §5B1: display a verifiable hardware
- * badge ("Seeker SGT Verified — Priority Guard"). The SGT mint is read from
- * the environment so the check stays real: no mint configured means an honest
- * "unverified" state, never a fabricated badge.
+ * Seeker Genesis Token (SGT) — spec §5B1: display a verifiable hardware
+ * badge ("Seeker SGT Verified — Priority Guard"). There is NO single SGT
+ * mint address: every Seeker device mints its own Token-2022 NFT, and the
+ * collection is identified by the onchain GROUP address below (verified
+ * constant from Solana Mobile's docs + buildonseeker.com). The check itself
+ * runs in use-seeker-check via Solana Mobile's maintained
+ * @solana-mobile/skr-genesis-token package, which decodes group membership
+ * from mint bytes — never names or off-chain metadata.
  */
 
-export class SeekerMintNotConfiguredError extends Error {
-  constructor() {
-    super('Seeker SGT mint is not configured for this build (EXPO_PUBLIC_SEEKER_SGT_MINT).')
-    this.name = 'SeekerMintNotConfiguredError'
-  }
-}
+/** Verified SGT group mint (Token-2022) — the SGT collection identifier. */
+export const SGT_GROUP_ADDRESS = 'GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te'
 
-export function getSeekerSgtMint(): Address {
-  const raw = getExpoPublicEnvVariable('EXPO_PUBLIC_SEEKER_SGT_MINT')
-  if (!raw) throw new SeekerMintNotConfiguredError()
-  try {
-    return address(raw)
-  } catch {
-    throw new Error(`EXPO_PUBLIC_SEEKER_SGT_MINT is not a valid Solana address: ${raw}`)
-  }
-}
+/** Token-2022 program (SGTs are Token-2022 mints). */
+export const TOKEN_2022_PROGRAM_ID = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
 
 export interface SeekerCheckResult {
-  /** Whether the SGT mint is even configured for this build. */
+  /** Whether the SGT check is configured (group address is constant → true). */
   configured: boolean
-  /** True only when a real SGT token account exists for the owner. */
+  /** True only when the wallet really holds a verified SGT on mainnet. */
   verified: boolean
-  /** Token balance of SGT (usually 1 on a Seeker device). */
+  /** Number of verified SGTs held (a wallet can hold more than one device). */
   balance: number
 }
