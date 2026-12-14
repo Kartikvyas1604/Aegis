@@ -120,19 +120,14 @@ export function PolicyScreen() {
     try {
       setSwapPhase('signing')
       void haptics.medium()
-      const { signAndSendTransactions } = wallet as unknown as {
-        signAndSendTransactions: (
-          txs: { messageBytes: Uint8Array; signatures: Record<string, Uint8Array> }[],
-        ) => Promise<string[]>
-      }
-      const { txSig } = await runHardwareGuardedSwap(
-        {
-          ownerAddress: wallet.address,
-          amountIn: 1_000_000n, // 1.000000 quote — the demo trade size
-          targetMint: scannedMint,
-        },
-        async (wire) => (await signAndSendTransactions([{ messageBytes: wire, signatures: {} }]))[0],
-      )
+      const { txSig } = await runHardwareGuardedSwap({
+        ownerAddress: wallet.address,
+        walletSigner: (wallet as unknown as {
+          getTransactionSigner: (address: string) => never
+        }).getTransactionSigner(wallet.address),
+        amountIn: 1_000_000n, // 1.000000 quote — the demo trade size
+        targetMint: scannedMint,
+      })
       setSwapPhase('settled')
       setSwapSig(txSig)
       void haptics.notify('success')

@@ -1,14 +1,11 @@
 import {
   appendTransactionMessageInstruction,
-  createNoopSigner,
   createSolanaRpc,
   createTransactionMessage,
-  getBase64EncodedWireTransaction,
-  getSignatureFromTransaction,
-  partiallySignTransactionMessageWithSigners,
   pipe,
   setTransactionMessageFeePayerSigner,
   setTransactionMessageLifetimeUsingBlockhash,
+  signAndSendTransactionMessageWithSigners,
   type Instruction,
 } from '@solana/kit'
 import {
@@ -88,7 +85,8 @@ export function quoteConstantProduct(reserveIn: bigint, reserveOut: bigint, amou
 export interface HardwareSwapInput {
   /** Owner wallet (MWA account) = vault owner = fee payer. */
   ownerAddress: string
-  /** Signer that can sign the fee-payer role (from MWA signTransactions). */
+  /** The wallet-ui kit's TransactionSendingSigner — MWA signs + sends. */
+  walletSigner: never
   /** Quote raw units to swap. */
   amountIn: bigint
   /** Target token mint (defaults to EXPO_PUBLIC_RISKY_MINT). */
@@ -104,7 +102,6 @@ export interface HardwareSwapInput {
  */
 export async function runHardwareGuardedSwap(
   input: HardwareSwapInput,
-  send: (wire: Uint8Array) => Promise<string>,
 ): Promise<{ txSig: string; intentHex: string }> {
   const vaultProgramId = getVaultProgramId().toString()
   const quoteMint = getQuoteMint()
@@ -158,7 +155,7 @@ export async function runHardwareGuardedSwap(
       message: intent,
     }),
     getBeginGuardedSwapInstruction({
-      executor: createNoopSigner(input.ownerAddress as never),
+      executor: input.walletSigner,
       vault: vaultPda as never,
       vaultQuoteAta: vaultQuoteAta as never,
       executorQuoteAta: escrowAta as never,
@@ -171,7 +168,7 @@ export async function runHardwareGuardedSwap(
       mode: 1,
     }),
     getSwapInstruction({
-      user: createNoopSigner(input.ownerAddress as never),
+      user: input.walletSigner,
       pool: poolPda as never,
       userInAta: escrowAta as never,
       userOutAta: vaultDestAta as never,
@@ -182,7 +179,7 @@ export async function runHardwareGuardedSwap(
       minOut,
     }),
     getFinalizeGuardedSwapInstruction({
-      executor: createNoopSigner(input.ownerAddress as never),
+      executor: input.walletSigner,
       vault: vaultPda as never,
       vaultDestAta: vaultDestAta as never,
       executorQuoteAta: escrowAta as never,
@@ -206,33 +203,29 @@ export async function runHardwareGuardedSwap(
     const { value: bh } = await rpc.getLatestBlockhash().send()
     let prepMessage = pipe(
       createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayerSigner(createNoopSigner(input.ownerAddress as never), m),
+      (m) => setTransactionMessageFeePayerSigner(input.walletSigner, m),
       (m) => setTransactionMessageLifetimeUsingBlockhash(bh, m),
     ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
     for (const ix of prep) {
       prepMessage = appendTransactionMessageInstruction(ix, prepMessage) as typeof prepMessage
     }
-    // MWA signs this one (fee payer only) — the wallet signature pays rent.
-    const prepSigned = await partiallySignTransactionMessageWithSigners(prepMessage as never)
-    const prepWire = base64ToBytes(getBase64EncodedWireTransaction(prepSigned))
-    await send(prepWire)
+    // MWA signs + sends (fee payer only) — the wallet signature pays rent.
+    await signAndSendTransactionMessageWithSigners(prepMessage as never)
   }
 
   const { value: latestBlockhash } = await rpc.getLatestBlockhash().send()
   let message = pipe(
     createTransactionMessage({ version: 0 }),
-    (m) => setTransactionMessageFeePayerSigner(createNoopSigner(input.ownerAddress as never), m),
+    (m) => setTransactionMessageFeePayerSigner(input.walletSigner, m),
     (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
   ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
   for (const ix of instructions) {
     message = appendTransactionMessageInstruction(ix, message) as typeof message
   }
-  // Nobody signs locally — MWA adds the wallet's fee-payer signature (the
-  // vault PDA signs inside the program for its own transfers).
-  const compiled = await partiallySignTransactionMessageWithSigners(message as never)
-  const wire = new Uint8Array(Buffer.from(getBase64EncodedWireTransaction(compiled), 'base64'))
-  const txSig = await send(wire)
-  return { txSig, intentHex: Buffer.from(intent).toString('hex') }
+  // MWA authorizes + signs + sends; the vault PDA signs inside the program.
+  const signatureBytes = await signAndSendTransactionMessageWithSigners(message as never)
+  const { base58Encode } = await import('../utils/bytes')
+  return { txSig: base58Encode(signatureBytes), intentHex: Buffer.from(intent).toString('hex') }
 }
 
 // ---------------------------------------------------------------------------
@@ -294,4 +287,3 @@ function hexToBytes(hex: string): Uint8Array {
   )
 }
 
-void getSignatureFromTransaction

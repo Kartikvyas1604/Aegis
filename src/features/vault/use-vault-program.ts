@@ -10,21 +10,20 @@ import {
 } from '@project/anchor'
 import {
   appendTransactionMessageInstruction,
-  createNoopSigner,
   createSolanaRpc,
   createTransactionMessage,
-  getBase64EncodedWireTransaction,
-  partiallySignTransactionMessageWithSigners,
   pipe,
   setTransactionMessageFeePayerSigner,
   setTransactionMessageLifetimeUsingBlockhash,
+  signAndSendTransactionMessageWithSigners,
   type Instruction,
 } from '@solana/kit'
 
 /**
  * Vault program mutations (GATE 2 wired): builds real aegis_vault
- * instructions from the generated Codama client, compiles the transaction
- * and hands it to MWA — the owner wallet signs as fee payer.
+ * instructions from the generated Codama client and signs + sends through
+ * MWA via the wallet-ui kit's **TransactionSendingSigner** — the wallet
+ * authorizes, signs and broadcasts; the vault PDA signs inside the program.
  */
 
 export class VaultClientPendingError extends Error {
@@ -34,15 +33,8 @@ export class VaultClientPendingError extends Error {
   }
 }
 
-/**
- * The wallet-ui kit's `signAndSendTransactions` takes compiled transactions
- * ({ messageBytes, signatures }) — MWA fills the wallet signature.
- */
-type MobileWallet = {
-  signAndSendTransactions: (
-    transaction: { messageBytes: Uint8Array; signatures: Record<string, Uint8Array> }[],
-    minContextSlot?: number,
-  ) => Promise<string[]>
+interface WalletUiKit {
+  getTransactionSigner: (address: string, minContextSlot?: number) => never
 }
 
 function getRpcUrl(): string {
@@ -50,28 +42,27 @@ function getRpcUrl(): string {
 }
 
 async function buildAndSend(
-  wallet: MobileWallet,
+  wallet: WalletUiKit,
   ownerAddress: string,
   instructions: Instruction[],
 ): Promise<string> {
   const rpc = createSolanaRpc(getRpcUrl())
   const { value: latestBlockhash } = await rpc.getLatestBlockhash().send()
+  // The wallet-ui kit's sending signer: kit hands the compiled payload to
+  // MWA (authorize → sign → send) — no wire encoding on our side.
+  const walletSigner = wallet.getTransactionSigner(ownerAddress)
   let message = pipe(
     createTransactionMessage({ version: 0 }),
-    (m) => setTransactionMessageFeePayerSigner(createNoopSigner(ownerAddress as never), m),
+    (m) => setTransactionMessageFeePayerSigner(walletSigner, m),
     (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
   ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
   for (const ix of instructions) {
     message = appendTransactionMessageInstruction(ix, message) as typeof message
   }
-  // Nobody signs locally — MWA adds the wallet's fee-payer signature on the
-  // device (the vault PDA signs inside the program for its own transfers).
-  const compiled = await partiallySignTransactionMessageWithSigners(message as never)
-  const wire = new Uint8Array(Buffer.from(getBase64EncodedWireTransaction(compiled), 'base64'))
-  const [signature] = await wallet.signAndSendTransactions([
-    { messageBytes: wire, signatures: {} },
-  ])
-  return signature
+  const signatureBytes = await signAndSendTransactionMessageWithSigners(message as never)
+  // SignatureBytes (64B) -> base58 signature string (Explorer-link format).
+  const { base58Encode } = await import('../../utils/bytes')
+  return base58Encode(signatureBytes)
 }
 
 export function useVaultProgram() {
@@ -79,7 +70,7 @@ export function useVaultProgram() {
   const queryClient = useQueryClient()
   const invalidate = (): void => void queryClient.invalidateQueries({ queryKey: ['vault'] })
 
-  const mobileWallet = wallet as unknown as MobileWallet
+  const mobileWallet = wallet as unknown as WalletUiKit
 
   const initializeMutation = useMutation({
     mutationFn: async (input?: {
@@ -101,7 +92,7 @@ export function useVaultProgram() {
       const vaultQuoteAta = (await findAtaAddress(vaultPda as string, quoteMint.toString()))[0]
 
       const initialize = getInitializeVaultInstruction({
-        owner: createNoopSigner(wallet.address as never),
+        owner: mobileWallet.getTransactionSigner(wallet.address),
         vault: vaultPda as never,
         quoteMint: quoteMint as never,
         vaultQuoteAta: vaultQuoteAta as never,
@@ -129,7 +120,7 @@ export function useVaultProgram() {
       const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
 
       const deposit = getDepositQuoteInstruction({
-        owner: createNoopSigner(wallet.address as never),
+        owner: mobileWallet.getTransactionSigner(wallet.address),
         vault: vaultPda as never,
         vaultQuoteAta: vaultQuoteAta as never,
         ownerQuoteAta: ownerQuoteAta as never,
@@ -161,7 +152,7 @@ export function useVaultProgram() {
       const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
 
       const airdrop = getFaucetAirdropInstruction({
-        payer: createNoopSigner(wallet.address as never),
+        payer: mobileWallet.getTransactionSigner(wallet.address),
         faucetAuthority: faucetAuthority as never,
         mint: { address: quoteMint.toString(), role: 1 } as never,
         recipientAta: ownerQuoteAta as never,
@@ -184,7 +175,7 @@ export function useVaultProgram() {
       if (!wallet.address) throw new Error('Wallet not connected')
       const [vaultPda] = await findVaultPda(wallet.address as never)
       const setPolicy = getSetPolicyInstruction({
-        owner: createNoopSigner(wallet.address as never),
+        owner: mobileWallet.getTransactionSigner(wallet.address),
         vault: vaultPda as never,
         maxAutonomousUsdPerHourE6: input.maxAutonomousUsdPerHourE6,
         minPoolLiquidityUsdE6: input.minPoolLiquidityUsdE6,
