@@ -29,9 +29,9 @@ const RULES: Rule[] = [
     match: (m) => /sign\s*request\s*declined|^-3\//i.test(m),
     decode: () => ({
       kind: 'cancelled',
-      title: 'Sign request declined',
+      title: 'Sign request declined in wallet',
       message:
-        'The sign request was declined in your wallet app. Open AEGIS again and tap Deploy — then APPROVE the request when your wallet pops up. (If nothing popped up, make sure your wallet app is open in the background.)',
+        'Two usual causes: (1) the prompt was cancelled in the wallet — tap Deploy again and tap APPROVE; (2) the wallet is on the WRONG NETWORK — AEGIS deploys to DEVNET, so switch your wallet to devnet (wallet Settings → Developer/testnet mode), then Deploy again.',
       action: { label: 'Deploy again', kind: 'retry' },
     }),
   },
