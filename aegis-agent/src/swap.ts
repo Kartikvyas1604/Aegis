@@ -37,7 +37,7 @@ import {
   getBeginGuardedSwapInstruction,
   getFinalizeGuardedSwapInstruction,
   getSwapInstruction,
-} from '../../anchor/src'
+} from '../anchor-client'
 import type { Attestation } from './config'
 
 /**

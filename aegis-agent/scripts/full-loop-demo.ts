@@ -46,7 +46,7 @@ import {
   getBeginGuardedSwapInstruction,
   getFinalizeGuardedSwapInstruction,
   getSwapInstruction,
-} from '../../anchor/src'
+} from '../anchor-client'
 import { loadPersistedHardwareKey } from './setup-hardware'
 
 /** Canonical pubkey ordering (raw bytes) — base58 string order diverges. */

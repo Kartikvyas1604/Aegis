@@ -46,7 +46,7 @@ import {
   getInitFaucetMintInstruction,
   getInitPoolInstruction,
   getSetHardwarePubkeyInstruction,
-} from '../../anchor/src'
+} from '../anchor-client'
 
 /** Canonical pubkey ordering (raw bytes) — base58 string order diverges. */
 export function pubkeyLess(a: string, b: string): boolean {

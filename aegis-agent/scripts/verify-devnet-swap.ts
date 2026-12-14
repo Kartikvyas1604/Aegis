@@ -39,7 +39,7 @@ import {
   getBeginGuardedSwapInstruction,
   getFinalizeGuardedSwapInstruction,
   getSwapInstruction,
-} from '../../anchor/src'
+} from '../anchor-client'
 
 const SOLANA_RPC = process.env.SOLANA_RPC ?? 'https://api.devnet.solana.com'
 

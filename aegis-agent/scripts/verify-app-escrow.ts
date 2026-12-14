@@ -35,7 +35,7 @@ import {
   getBeginGuardedSwapInstruction,
   getFinalizeGuardedSwapInstruction,
   getSwapInstruction,
-} from '../../anchor/src'
+} from '../anchor-client'
 
 /** Canonical pubkey ordering (raw bytes) — base58 string order diverges. */
 function pubkeyLess(a: string, b: string): boolean {
