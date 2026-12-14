@@ -61,10 +61,10 @@ export function useCoSign(vaultPubkey: string | null): UseCoSignResult {
     }
   }, [vaultPubkey])
 
-  // Recover pending challenges from the proxy DB: on mount and on every
-  // foreground. The WS is best-effort (relays drop, phones sleep) — the
-  // database is the truth, so a challenge that arrived while the app was
-  // dead still wakes the modal. Skipped while a challenge is already open.
+  // Recover pending challenges from the proxy DB: on mount, on every
+  // foreground, AND on a 5s heartbeat. The WS is best-effort (relays drop,
+  // phones sleep) — the database is the truth, so a challenge that arrived
+  // through any gap still wakes the modal. Skipped while one is open.
   useEffect(() => {
     if (!vaultPubkey) return
     const fetchPending = (): void => {
@@ -83,10 +83,14 @@ export function useCoSign(vaultPubkey: string | null): UseCoSignResult {
         })
     }
     fetchPending()
+    const interval = setInterval(fetchPending, 5_000)
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') fetchPending()
     })
-    return () => subscription.remove()
+    return () => {
+      clearInterval(interval)
+      subscription.remove()
+    }
   }, [vaultPubkey])
 
   async function approve() {

@@ -1,0 +1,31 @@
+diff --git a/lib/module/index.js b/lib/module/index.js
+index 0ea6c36a10bc4af21b460bef0e5c00ca09a6694e..952f4a947d8a409ce3d4693fc5f3b232b221f3eb 100644
+--- a/lib/module/index.js
++++ b/lib/module/index.js
+@@ -2,7 +2,25 @@
+ 
+ // polyfill imports
+ import { Buffer } from '@craftzdog/react-native-buffer';
+-import { toByteArray, fromByteArray } from 'react-native-quick-base64';
++// react-native-quick-base64 is a C++ TurboModule (CMake-built) — some build
++// setups autolink quick-crypto but not quick-base64, and eager import would
++// crash the whole polyfill. Guard it and fall back to Buffer-based base64.
++let toByteArray;
++let fromByteArray;
++try {
++  const quickBase64 = require('react-native-quick-base64');
++  toByteArray = quickBase64.toByteArray;
++  fromByteArray = quickBase64.fromByteArray;
++} catch {
++  // Pure-JS fallback (correct, just slower) — Hermes has no atob/btoa.
++  toByteArray = (s, _removeLinebreaks) => {
++    const buf = Buffer.from(s ?? '', 'base64');
++    const u8 = new Uint8Array(buf.length);
++    for (let i = 0; i < buf.length; i++) u8[i] = buf[i];
++    return u8;
++  };
++  fromByteArray = (b, _urlSafe) => Buffer.from(b ?? new Uint8Array(0)).toString('base64');
++}
+ // API imports
+ import * as argon2Module from './argon2';
+ import * as keys from './keys';
