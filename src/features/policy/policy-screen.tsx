@@ -39,10 +39,7 @@ const bpsToPct = (bps: number): number => bps / 100
  * the vault exists; the draft stays local until the onchain save confirms.
  */
 export function PolicyScreen() {
-  const trackColor = cssColorToRgba(String(useCSSVariable('--color-muted') ?? ''))
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
-  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
-  const paperColor = cssColorToRgba(String(useCSSVariable('--color-foreground') ?? ''))
   const ctaLabelColor = cssColorToRgba(String(useCSSVariable('--color-primary-foreground') ?? ''))
 
   // Share-sheet deep link (aegis://policy?mint=CA from shared text).

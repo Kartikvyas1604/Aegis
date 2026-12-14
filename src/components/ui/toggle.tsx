@@ -26,6 +26,7 @@ export function Toggle({ value, onValueChange, accessibilityLabel, disabled = fa
   const trackOn = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
   const trackOff = cssColorToRgba(String(useCSSVariable('--color-border') ?? ''))
   const thumbColor = cssColorToRgba(String(useCSSVariable('--color-foreground') ?? ''))
+  const borderColor = cssColorToRgba(String(useCSSVariable('--color-border') ?? ''))
   const reduceMotion = useReducedMotion()
 
   const x = useSharedValue(value ? TRAVEL : 2)
@@ -54,7 +55,7 @@ export function Toggle({ value, onValueChange, accessibilityLabel, disabled = fa
           borderRadius: TRACK_H / 2,
           backgroundColor: value ? trackOn : trackOff,
           borderWidth: 1,
-          borderColor: value ? trackOn : cssColorToRgba(String(useCSSVariable('--color-border') ?? '')),
+          borderColor: value ? trackOn : borderColor,
           justifyContent: 'center',
         }}
       >
