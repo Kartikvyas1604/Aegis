@@ -50,7 +50,7 @@ async function buildAndSend(
   const { value: latestBlockhash } = await rpc.getLatestBlockhash().send()
   // The wallet-ui kit's sending signer: kit hands the compiled payload to
   // MWA (authorize → sign → send) — no wire encoding on our side.
-  const walletSigner = wallet.getTransactionSigner(ownerAddress)
+  const walletSigner = wallet.getTransactionSigner(ownerAddress, 0)
   let message = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayerSigner(walletSigner, m),
@@ -92,7 +92,7 @@ export function useVaultProgram() {
       const vaultQuoteAta = (await findAtaAddress(vaultPda as string, quoteMint.toString()))[0]
 
       const initialize = getInitializeVaultInstruction({
-        owner: mobileWallet.getTransactionSigner(wallet.address),
+        owner: mobileWallet.getTransactionSigner(wallet.address, 0),
         vault: vaultPda as never,
         quoteMint: quoteMint as never,
         vaultQuoteAta: vaultQuoteAta as never,
@@ -120,7 +120,7 @@ export function useVaultProgram() {
       const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
 
       const deposit = getDepositQuoteInstruction({
-        owner: mobileWallet.getTransactionSigner(wallet.address),
+        owner: mobileWallet.getTransactionSigner(wallet.address, 0),
         vault: vaultPda as never,
         vaultQuoteAta: vaultQuoteAta as never,
         ownerQuoteAta: ownerQuoteAta as never,
@@ -152,7 +152,7 @@ export function useVaultProgram() {
       const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
 
       const airdrop = getFaucetAirdropInstruction({
-        payer: mobileWallet.getTransactionSigner(wallet.address),
+        payer: mobileWallet.getTransactionSigner(wallet.address, 0),
         faucetAuthority: faucetAuthority as never,
         mint: { address: quoteMint.toString(), role: 1 } as never,
         recipientAta: ownerQuoteAta as never,
@@ -175,7 +175,7 @@ export function useVaultProgram() {
       if (!wallet.address) throw new Error('Wallet not connected')
       const [vaultPda] = await findVaultPda(wallet.address as never)
       const setPolicy = getSetPolicyInstruction({
-        owner: mobileWallet.getTransactionSigner(wallet.address),
+        owner: mobileWallet.getTransactionSigner(wallet.address, 0),
         vault: vaultPda as never,
         maxAutonomousUsdPerHourE6: input.maxAutonomousUsdPerHourE6,
         minPoolLiquidityUsdE6: input.minPoolLiquidityUsdE6,
