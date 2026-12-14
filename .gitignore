@@ -123,3 +123,4 @@ aegis-agent/.env
 aegis-agent/.env.oracle
 aegis-agent/node_modules/
 *.env.oracle
+releases/
