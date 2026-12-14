@@ -10,6 +10,7 @@ import {
 } from '@project/anchor'
 import {
   appendTransactionMessageInstruction,
+  createNoopSigner,
   createSolanaRpc,
   createTransactionMessage,
   getBase64EncodedWireTransaction,
@@ -57,7 +58,7 @@ async function buildAndSend(
   const { value: latestBlockhash } = await rpc.getLatestBlockhash().send()
   let message = pipe(
     createTransactionMessage({ version: 0 }),
-    (m) => setTransactionMessageFeePayerSigner({ address: ownerAddress } as never, m),
+    (m) => setTransactionMessageFeePayerSigner(createNoopSigner(ownerAddress as never), m),
     (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
   ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
   for (const ix of instructions) {
@@ -100,7 +101,7 @@ export function useVaultProgram() {
       const vaultQuoteAta = (await findAtaAddress(vaultPda as string, quoteMint.toString()))[0]
 
       const initialize = getInitializeVaultInstruction({
-        owner: { address: wallet.address } as never,
+        owner: createNoopSigner(wallet.address as never),
         vault: vaultPda as never,
         quoteMint: quoteMint as never,
         vaultQuoteAta: vaultQuoteAta as never,
@@ -128,7 +129,7 @@ export function useVaultProgram() {
       const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
 
       const deposit = getDepositQuoteInstruction({
-        owner: { address: wallet.address } as never,
+        owner: createNoopSigner(wallet.address as never),
         vault: vaultPda as never,
         vaultQuoteAta: vaultQuoteAta as never,
         ownerQuoteAta: ownerQuoteAta as never,
@@ -160,7 +161,7 @@ export function useVaultProgram() {
       const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
 
       const airdrop = getFaucetAirdropInstruction({
-        payer: { address: wallet.address } as never,
+        payer: createNoopSigner(wallet.address as never),
         faucetAuthority: faucetAuthority as never,
         mint: { address: quoteMint.toString(), role: 1 } as never,
         recipientAta: ownerQuoteAta as never,
@@ -183,7 +184,7 @@ export function useVaultProgram() {
       if (!wallet.address) throw new Error('Wallet not connected')
       const [vaultPda] = await findVaultPda(wallet.address as never)
       const setPolicy = getSetPolicyInstruction({
-        owner: { address: wallet.address } as never,
+        owner: createNoopSigner(wallet.address as never),
         vault: vaultPda as never,
         maxAutonomousUsdPerHourE6: input.maxAutonomousUsdPerHourE6,
         minPoolLiquidityUsdE6: input.minPoolLiquidityUsdE6,

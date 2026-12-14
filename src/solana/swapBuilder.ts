@@ -1,5 +1,6 @@
 import {
   appendTransactionMessageInstruction,
+  createNoopSigner,
   createSolanaRpc,
   createTransactionMessage,
   getBase64EncodedWireTransaction,
@@ -157,7 +158,7 @@ export async function runHardwareGuardedSwap(
       message: intent,
     }),
     getBeginGuardedSwapInstruction({
-      executor: { address: input.ownerAddress } as never,
+      executor: createNoopSigner(input.ownerAddress as never),
       vault: vaultPda as never,
       vaultQuoteAta: vaultQuoteAta as never,
       executorQuoteAta: escrowAta as never,
@@ -170,7 +171,7 @@ export async function runHardwareGuardedSwap(
       mode: 1,
     }),
     getSwapInstruction({
-      user: { address: input.ownerAddress } as never,
+      user: createNoopSigner(input.ownerAddress as never),
       pool: poolPda as never,
       userInAta: escrowAta as never,
       userOutAta: vaultDestAta as never,
@@ -181,7 +182,7 @@ export async function runHardwareGuardedSwap(
       minOut,
     }),
     getFinalizeGuardedSwapInstruction({
-      executor: { address: input.ownerAddress } as never,
+      executor: createNoopSigner(input.ownerAddress as never),
       vault: vaultPda as never,
       vaultDestAta: vaultDestAta as never,
       executorQuoteAta: escrowAta as never,
@@ -205,7 +206,7 @@ export async function runHardwareGuardedSwap(
     const { value: bh } = await rpc.getLatestBlockhash().send()
     let prepMessage = pipe(
       createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayerSigner({ address: input.ownerAddress } as never, m),
+      (m) => setTransactionMessageFeePayerSigner(createNoopSigner(input.ownerAddress as never), m),
       (m) => setTransactionMessageLifetimeUsingBlockhash(bh, m),
     ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
     for (const ix of prep) {
@@ -220,7 +221,7 @@ export async function runHardwareGuardedSwap(
   const { value: latestBlockhash } = await rpc.getLatestBlockhash().send()
   let message = pipe(
     createTransactionMessage({ version: 0 }),
-    (m) => setTransactionMessageFeePayerSigner({ address: input.ownerAddress } as never, m),
+    (m) => setTransactionMessageFeePayerSigner(createNoopSigner(input.ownerAddress as never), m),
     (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
   ) as unknown as Parameters<typeof appendTransactionMessageInstruction>[1]
   for (const ix of instructions) {
