@@ -1,8 +1,7 @@
 import { Pressable, View } from 'react-native'
-import { useCSSVariable } from 'uniwind'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated'
 import { useEffect } from 'react'
-import { cssColorToRgba } from '../../utils/css-color'
+import { cn } from '../../utils/cn'
 
 export interface ToggleProps {
   value: boolean
@@ -15,18 +14,15 @@ export interface ToggleProps {
 const TRACK_W = 46
 const TRACK_H = 28
 const THUMB = 22
-const TRAVEL = TRACK_W - THUMB - 6
+const TRAVEL = TRACK_W - THUMB - 4
 
 /**
- * The one toggle for AEGIS — a fully theme-tokenized pill (violet ON, muted
- * OFF, paper thumb). Replaces the native Switch whose Android track colors
- * fall back to platform theme greens and don't hot-refresh cleanly.
+ * The one toggle for AEGIS. Colors come from compiled className tokens
+ * (violet ON / hairline-off OFF, paper thumb) — build-time resolved, so no
+ * runtime lookup can blend or fall back to foreign colors on any platform.
+ * The thumb travels with Reanimated, honoring the OS reduce-motion setting.
  */
 export function Toggle({ value, onValueChange, accessibilityLabel, disabled = false }: ToggleProps) {
-  const trackOn = cssColorToRgba(String(useCSSVariable('--color-primary') ?? ''))
-  const trackOff = cssColorToRgba(String(useCSSVariable('--color-border') ?? ''))
-  const thumbColor = cssColorToRgba(String(useCSSVariable('--color-foreground') ?? ''))
-  const borderColor = cssColorToRgba(String(useCSSVariable('--color-border') ?? ''))
   const reduceMotion = useReducedMotion()
 
   const x = useSharedValue(value ? TRAVEL : 2)
@@ -49,27 +45,12 @@ export function Toggle({ value, onValueChange, accessibilityLabel, disabled = fa
       hitSlop={6}
     >
       <View
-        style={{
-          width: TRACK_W,
-          height: TRACK_H,
-          borderRadius: TRACK_H / 2,
-          backgroundColor: value ? trackOn : trackOff,
-          borderWidth: 1,
-          borderColor: value ? trackOn : borderColor,
-          justifyContent: 'center',
-        }}
+        className={cn('justify-center border', value ? 'border-primary bg-primary' : 'border-border bg-secondary')}
+        style={{ width: TRACK_W, height: TRACK_H, borderRadius: TRACK_H / 2 }}
       >
-        <Animated.View
-          style={[
-            thumbStyle,
-            {
-              width: THUMB,
-              height: THUMB,
-              borderRadius: THUMB / 2,
-              backgroundColor: thumbColor,
-            },
-          ]}
-        />
+        <Animated.View style={[thumbStyle]}>
+          <View className="rounded-full bg-foreground" style={{ width: THUMB, height: THUMB }} />
+        </Animated.View>
       </View>
     </Pressable>
   )

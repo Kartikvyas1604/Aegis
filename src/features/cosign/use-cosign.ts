@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AppState } from 'react-native'
 import { ProxySocket, proxyClient, type ProxySocketEvent } from '../../api/proxyClient'
 import type { CoSignChallenge } from '../../api/types'
 import { hexToBytes } from '../../utils/bytes'
@@ -58,6 +59,34 @@ export function useCoSign(vaultPubkey: string | null): UseCoSignResult {
     return () => {
       off()
     }
+  }, [vaultPubkey])
+
+  // Recover pending challenges from the proxy DB: on mount and on every
+  // foreground. The WS is best-effort (relays drop, phones sleep) — the
+  // database is the truth, so a challenge that arrived while the app was
+  // dead still wakes the modal. Skipped while a challenge is already open.
+  useEffect(() => {
+    if (!vaultPubkey) return
+    const fetchPending = (): void => {
+      if (challengeRef.current) return
+      void proxyClient
+        .listPendingCosigns(vaultPubkey)
+        .then((pending) => {
+          if (!challengeRef.current && pending.length > 0) {
+            setChallenge(pending[0] ?? null)
+            setApproveError(null)
+            setApprovePhase('idle')
+          }
+        })
+        .catch(() => {
+          // Proxy unreachable — the WS reconnect keeps trying; nothing fake.
+        })
+    }
+    fetchPending()
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') fetchPending()
+    })
+    return () => subscription.remove()
   }, [vaultPubkey])
 
   async function approve() {

@@ -181,6 +181,16 @@ export const proxyClient = {
     })
   },
 
+  /**
+   * Challenges awaiting a hardware verdict for this vault — fetched on mount
+   * and on every AppState foreground, so a co-sign that arrived while the
+   * app was locked/backgrounded still pops the modal (WS is transport-luck;
+   * the DB is the truth).
+   */
+  listPendingCosigns(vaultPubkey: string): Promise<CoSignChallenge[]> {
+    return request<CoSignChallenge[]>(`/api/cosign/pending?vault=${encodeURIComponent(vaultPubkey)}`)
+  },
+
   /** "Trigger Live Agent Trade" — fires a REAL onchain agent run (§5B4). */
   triggerAgentTrade(input: { vaultPubkey: string; tokenKind: 'safe' | 'risky' }): Promise<{ accepted: boolean }> {
     return request<{ accepted: boolean }>('/api/agent/run', {
@@ -229,7 +239,11 @@ export class ProxySocket {
   setVault(vaultPubkey: string | null) {
     if (vaultPubkey === this.vault) return
     this.vault = vaultPubkey
-    this.close()
+    // Swap the underlying socket WITHOUT latching closedByUser — that flag is
+    // reserved for the user's explicit close(); here we intentionally want the
+    // new socket to reconnect (the old setVault → close() → open() sequence
+    // permanently killed the relay).
+    this.disconnect()
     if (vaultPubkey) this.open()
   }
 
@@ -282,6 +296,11 @@ export class ProxySocket {
 
   close() {
     this.closedByUser = true
+    this.disconnect()
+  }
+
+  /** Tears the socket down without marking the user-intent flag. */
+  private disconnect() {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer)
       this.reconnectTimer = null

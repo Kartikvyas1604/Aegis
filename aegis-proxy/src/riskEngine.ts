@@ -37,8 +37,12 @@ export interface RiskReport {
 export interface MintMapping {
   devnetSafeMint?: string
   devnetRiskyMint?: string
+  /** Third demo mint: the "safe" agent target (a second, liquid AMM pool). */
+  devnetSafeTargetMint?: string
   mainnetSafeMint: string
   mainnetRiskyMint?: string
+  /** Mainnet CoinGecko proxy for devnetSafeTargetMint (e.g. WIF). */
+  mainnetSafeTargetMint?: string
 }
 
 export class RiskEngine {
@@ -60,6 +64,9 @@ export class RiskEngine {
   resolveRiskMint(mint: string): string {
     if (this.mapping.devnetSafeMint && mint === this.mapping.devnetSafeMint) return this.mapping.mainnetSafeMint
     if (this.mapping.devnetRiskyMint && mint === this.mapping.devnetRiskyMint) return this.mapping.mainnetRiskyMint ?? this.mapping.mainnetSafeMint
+    if (this.mapping.devnetSafeTargetMint && mint === this.mapping.devnetSafeTargetMint) {
+      return this.mapping.mainnetSafeTargetMint ?? this.mapping.mainnetSafeMint
+    }
     return mint // mainnet mints pass through unchanged
   }
 
@@ -92,9 +99,12 @@ export class RiskEngine {
     const flags = readFlags(info)
     const gtScore = Number(info.gt_score ?? 0)
 
-    // 24h change from the deepest pool's live percentage series.
+    // 24h change from the deepest pool's live percentage series. CoinGecko
+    // encodes these as STRINGS on the wire (e.g. "12.34") — Number() them,
+    // and fail to 0 only when the field is genuinely absent/NaN.
     const h24 = deepest.price_change_percentage?.h24
-    const change = typeof h24 === 'number' ? h24 : 0
+    const parsedChange = h24 == null ? NaN : Number(h24)
+    const change = Number.isFinite(parsedChange) ? parsedChange : 0
 
     const liquidityUsd = Number(deepest.reserve_in_usd ?? 0)
     const level = deriveLevel({ flags, top10Bps, liquidityUsd, gtScore })
