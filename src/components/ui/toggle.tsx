@@ -18,9 +18,7 @@ const TRAVEL = TRACK_W - THUMB - 4
 
 /**
  * The one toggle for AEGIS. Colors come from compiled className tokens
- * (violet ON / hairline-off OFF, paper thumb) — build-time resolved, so no
- * runtime lookup can blend or fall back to foreign colors on any platform.
- * The thumb travels with Reanimated, honoring the OS reduce-motion setting.
+ * (cobalt ON / hairline steel OFF, crisp white thumb) honoring reduce-motion.
  */
 export function Toggle({ value, onValueChange, accessibilityLabel, disabled = false }: ToggleProps) {
   const reduceMotion = useReducedMotion()
@@ -45,11 +43,14 @@ export function Toggle({ value, onValueChange, accessibilityLabel, disabled = fa
       hitSlop={6}
     >
       <View
-        className={cn('justify-center border', value ? 'border-primary bg-primary' : 'border-border bg-secondary')}
+        className={cn(
+          'justify-center border',
+          value ? 'border-primary-strong bg-primary-strong' : 'border-border bg-muted',
+        )}
         style={{ width: TRACK_W, height: TRACK_H, borderRadius: TRACK_H / 2 }}
       >
         <Animated.View style={[thumbStyle]}>
-          <View className="rounded-full bg-foreground" style={{ width: THUMB, height: THUMB }} />
+          <View className="rounded-full bg-cta-foreground" style={{ width: THUMB, height: THUMB }} />
         </Animated.View>
       </View>
     </Pressable>

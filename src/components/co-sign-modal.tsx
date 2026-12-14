@@ -66,10 +66,11 @@ export function CoSignModal({
   explorerBase,
 }: CoSignModalProps) {
   const { getExplorerUrl } = useNetwork()
-  const ctaColor = cssColorToRgba(String(useCSSVariable('--color-cta-foreground') ?? '#ffffff'))
+  const hardwareTextColor = cssColorToRgba(String(useCSSVariable('--color-primary-foreground') ?? '#090b0e'))
+  const hardwareColor = cssColorToRgba(String(useCSSVariable('--color-hardware') ?? '#22d3ee'))
   const dangerColor = cssColorToRgba(String(useCSSVariable('--color-danger') ?? '#f87171'))
-  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? '#a855f7'))
-  const trackColor = cssColorToRgba(String(useCSSVariable('--color-secondary') ?? '#120218'))
+  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? '#60a5fa'))
+  const trackColor = cssColorToRgba(String(useCSSVariable('--color-secondary') ?? '#1b2029'))
 
   const quoteDecimals = useMintDecimals(challenge.quoteMint)
   const targetDecimals = useMintDecimals(challenge.targetMint)
@@ -143,7 +144,7 @@ export function CoSignModal({
         <Animated.View
           style={[
             backdropStyle,
-            { backgroundColor: cssColorToRgba(String(useCSSVariable('--color-background') ?? '#000000'), 0.9) },
+            { backgroundColor: cssColorToRgba(String(useCSSVariable('--color-background') ?? '#090b0e'), 0.9) },
           ]}
           className="absolute inset-0"
         >
@@ -152,7 +153,7 @@ export function CoSignModal({
 
         <Animated.View
           style={sheetStyle}
-          className="max-h-[90%] rounded-t-2xl border-t border-danger/45 bg-card px-4 pb-6 pt-4"
+          className="max-h-[90%] rounded-t-2xl border-t border-hardware/45 bg-card px-4 pb-6 pt-4"
           accessibilityLiveRegion="assertive"
           accessibilityLabel="Hardware approval required for an intercepted bot trade"
         >
@@ -178,7 +179,7 @@ export function CoSignModal({
                 >
                   {amountInHuman.toFixed(2)} USDC
                 </Text>
-                <ArrowRight size={16} color={primaryColor} aria-hidden />
+                <ArrowRight size={16} color={hardwareColor} aria-hidden />
                 {minOutHuman != null ? (
                   <View className="flex-row items-baseline gap-1">
                     <Text className="font-mono text-sm text-muted-foreground">~</Text>
@@ -263,7 +264,7 @@ export function CoSignModal({
             <Button
               variant="hardware"
               size="lg"
-              icon={<Fingerprint size={18} color={ctaColor} aria-hidden />}
+              icon={<Fingerprint size={18} color={hardwareTextColor} aria-hidden />}
               label={
                 expired
                   ? 'Request expired'

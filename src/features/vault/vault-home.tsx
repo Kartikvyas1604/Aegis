@@ -94,10 +94,10 @@ export function VaultHome({ onOpenPolicy }: VaultHomeProps) {
       ? quotePriceQuery.data * (Number(vault.quoteRaw) / 10 ** vault.quoteDecimals)
       : null
 
-  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
+  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? '#8e98a8'))
   const ctaColor = cssColorToRgba(String(useCSSVariable('--color-cta-foreground') ?? '#ffffff'))
-  const fgColor = cssColorToRgba(String(useCSSVariable('--color-foreground') ?? '#f5f2fa'))
-  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? '#a855f7'))
+  const fgColor = cssColorToRgba(String(useCSSVariable('--color-foreground') ?? '#f3f5f8'))
+  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? '#60a5fa'))
 
   async function onRefresh() {
     setRefreshing(true)

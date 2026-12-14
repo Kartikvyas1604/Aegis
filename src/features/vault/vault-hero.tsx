@@ -24,7 +24,7 @@ export interface VaultHeroProps {
 type VaultState = 'not-configured' | 'not-initialized' | 'armed'
 
 /**
- * The money card. Ambient top violet glow (`--color-glow` -> `--color-card`)
+ * The money card. Ambient titanium-cobalt glow (`#152033` -> `#11141A`)
  * with live Shield + Agent status pill, accurate USD/USDC balance, and
  * vault Explorer access.
  */
@@ -37,12 +37,12 @@ export function VaultHero({
   onOpenExplorer,
   className,
 }: VaultHeroProps) {
-  const glowColor = cssColorToRgba(String(useCSSVariable('--color-glow') ?? '#1c032b'))
-  const cardColor = cssColorToRgba(String(useCSSVariable('--color-card') ?? '#0a010f'))
-  const successColor = cssColorToRgba(String(useCSSVariable('--color-success') ?? '#4ade80'))
+  const glowColor = cssColorToRgba(String(useCSSVariable('--color-glow') ?? '#152033'))
+  const cardColor = cssColorToRgba(String(useCSSVariable('--color-card') ?? '#11141a'))
+  const successColor = cssColorToRgba(String(useCSSVariable('--color-success') ?? '#34d399'))
   const warningColor = cssColorToRgba(String(useCSSVariable('--color-warning') ?? '#fbbf24'))
   const dangerColor = cssColorToRgba(String(useCSSVariable('--color-danger') ?? '#f87171'))
-  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? '#9b8fad'))
+  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? '#8e98a8'))
 
   const state: VaultState = !programConfigured ? 'not-configured' : !vault.exists ? 'not-initialized' : 'armed'
 

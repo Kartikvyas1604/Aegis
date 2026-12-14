@@ -9,10 +9,10 @@ type Size = 'sm' | 'md' | 'lg'
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary: 'bg-primary-strong text-cta-foreground',
-  secondary: 'border border-border bg-secondary/40 text-foreground',
+  secondary: 'border border-border bg-secondary/60 text-foreground',
   danger: 'bg-destructive text-destructive-foreground',
   ghost: 'bg-transparent text-foreground',
-  hardware: 'border border-accent-b/50 bg-primary-strong text-cta-foreground',
+  hardware: 'border border-hardware/50 bg-hardware text-primary-foreground',
 }
 
 const ACTIVE_CLASSES: Record<Variant, string> = {
@@ -20,7 +20,7 @@ const ACTIVE_CLASSES: Record<Variant, string> = {
   secondary: 'active:bg-secondary',
   danger: 'active:bg-destructive/85',
   ghost: 'active:bg-muted',
-  hardware: 'active:bg-primary-strong/85',
+  hardware: 'active:bg-hardware/85',
 }
 
 const SIZE_CLASSES: Record<Size, string> = {
@@ -35,7 +35,7 @@ const SPINNER_VARIANT_COLOR: Record<Variant, string> = {
   secondary: '--color-foreground',
   danger: '--color-destructive-foreground',
   ghost: '--color-foreground',
-  hardware: '--color-cta-foreground',
+  hardware: '--color-primary-foreground',
 }
 
 const LABEL_CLASSES: Record<Variant, string> = {
@@ -43,7 +43,7 @@ const LABEL_CLASSES: Record<Variant, string> = {
   secondary: 'text-foreground font-medium',
   danger: 'text-destructive-foreground font-semibold',
   ghost: 'text-foreground font-medium',
-  hardware: 'text-cta-foreground font-semibold',
+  hardware: 'text-primary-foreground font-semibold',
 }
 
 export interface ButtonProps {
@@ -63,9 +63,9 @@ export interface ButtonProps {
 }
 
 /**
- * The one button for AEGIS. Solid violet = money CTA; secondary = policy/
- * navigation; danger = destructive only; ghost = tertiary rows. Every button
- * is a real Pressable with a 44px-class hit area and an accessibility role.
+ * The one button for AEGIS. Solid cobalt = primary intent; ice-cyan =
+ * hardware secp256r1 biometric action; secondary = machined steel; danger =
+ * destructive only; ghost = tertiary rows.
  */
 export function Button({
   label,

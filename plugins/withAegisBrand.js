@@ -1,9 +1,9 @@
 /**
  * Expo config plugin — Branded Splash & Theme Colors.
  *
- * Ensures `expo prebuild` replaces Expo's default white splash background,
- * concentric-circle splashscreen_logo.png placeholder, and blue colorPrimary
- * with AEGIS's Void Violet (#000000 canvas, #8E05C2 primary, Shield-A Crest).
+ * Ensures `expo prebuild` replaces Expo's default splash placeholder and theme
+ * colors with AEGIS's Titanium Cobalt (#090B0E anodized titanium canvas,
+ * #2563EB cobalt primary, Shield-A Crest).
  */
 const { createRunOncePlugin, withAndroidColors, withDangerousMod } = require('expo/config-plugins')
 const fs = require('fs')
@@ -19,9 +19,9 @@ const withAegisColors = (config) =>
       if (existing) existing._ = value
       else colors.push({ $: { name }, _: value })
     }
-    upsert('splashscreen_background', '#000000')
-    upsert('iconBackground', '#000000')
-    upsert('colorPrimary', '#8E05C2')
+    upsert('splashscreen_background', '#090B0E')
+    upsert('iconBackground', '#090B0E')
+    upsert('colorPrimary', '#2563EB')
     config.modResults.resources.color = colors
     return config
   })
@@ -42,7 +42,7 @@ const withAegisBrandFiles = (config) =>
       }
     }
 
-    // 2. Write a centered layer-list splash drawable on #000000.
+    // 2. Write a centered layer-list splash drawable on #090B0E.
     const drawableDir = path.join(androidMain, 'res', 'drawable')
     fs.mkdirSync(drawableDir, { recursive: true })
     fs.writeFileSync(
@@ -63,22 +63,7 @@ const withAegisBrandFiles = (config) =>
       'utf8',
     )
 
-    // 3. Patch colors.xml to Void Violet.
-    const colorsPath = path.join(androidMain, 'res', 'values', 'colors.xml')
-    if (fs.existsSync(colorsPath)) {
-      fs.writeFileSync(
-        colorsPath,
-        `<resources>
-  <color name="splashscreen_background">#000000</color>
-  <color name="iconBackground">#000000</color>
-  <color name="colorPrimary">#8E05C2</color>
-</resources>
-`,
-        'utf8',
-      )
-    }
-
-    // 4. Point Theme.App.SplashScreen at @drawable/splashscreen.
+    // 3. Point Theme.App.SplashScreen at @drawable/splashscreen.
     const stylesPath = path.join(androidMain, 'res', 'values', 'styles.xml')
     if (fs.existsSync(stylesPath)) {
       const styles = fs.readFileSync(stylesPath, 'utf8')

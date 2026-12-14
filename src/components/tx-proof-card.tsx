@@ -26,7 +26,7 @@ const MODE_LABEL: Record<ActivityEvent['mode'], string> = {
 /**
  * Proof-first timeline row (spec §1: TxProofCard.tsx): truncated signature,
  * exact SPL balance delta, live confirmation status, and 1-tap Solana
- * Explorer. Green = safe autonomous, red = blocked, violet = hardware
+ * Explorer. Green = safe autonomous, red = blocked, ice-cyan = hardware
  * co-signed (spec §5B4).
  */
 export function TxProofCard({ event, onPress, className }: TxProofCardProps) {

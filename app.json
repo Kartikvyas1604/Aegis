@@ -14,13 +14,13 @@
       "package": "xyz.aegis.firewall",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-foreground.png",
-        "backgroundColor": "#000000"
+        "backgroundColor": "#090B0E"
       }
     },
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#000000"
+      "backgroundColor": "#090B0E"
     },
     "plugins": [
       [

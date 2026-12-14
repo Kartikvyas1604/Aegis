@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
- * AEGIS home-screen widget (spec §5B5): Void Violet card with the live vault
+ * AEGIS home-screen widget (spec §5B5): Titanium Cobalt card with the live vault
  * USD value (CoinGecko), hourly hard-cap meter, blocked-attacks count, and
  * tap-to-refresh + tap-to-open.
  */

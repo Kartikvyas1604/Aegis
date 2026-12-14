@@ -41,8 +41,8 @@ const bpsToPct = (bps: number): number => bps / 100
  * Decision banner. The sticky Save bar appears only when the user edits a rule.
  */
 export function PolicyScreen() {
-  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
-  const ctaLabelColor = cssColorToRgba(String(useCSSVariable('--color-cta-foreground') ?? '#ffffff'))
+  const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? '#8e98a8'))
+  const hardwareTextColor = cssColorToRgba(String(useCSSVariable('--color-primary-foreground') ?? '#090b0e'))
 
   const params = useLocalSearchParams<{ mint?: string }>()
   const deepLinkMint = typeof params.mint === 'string' && isValidMint(params.mint) ? params.mint : null
@@ -298,7 +298,7 @@ export function PolicyScreen() {
                                     ? 'Broadcasting atomic swap…'
                                     : 'Settled onchain ✓'
                             }
-                            icon={<ShieldCheck size={16} color={ctaLabelColor} aria-hidden />}
+                            icon={<ShieldCheck size={16} color={hardwareTextColor} aria-hidden />}
                             loading={swapPhase === 'signing' || swapPhase === 'sending'}
                             disabled={swapPhase !== 'idle'}
                             onPress={() => void guardedSwap()}

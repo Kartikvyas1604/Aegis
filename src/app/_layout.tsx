@@ -1,16 +1,18 @@
 import '../global.css'
 
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter'
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+} from '@expo-google-fonts/plus-jakarta-sans'
+import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk'
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useFonts } from 'expo-font'
 import { Slot } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { View } from 'react-native'
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context'
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppIdentity, appIdentityUri, createSolanaDevnet, createSolanaLocalnet, MobileWalletProvider } from '../solana/mwa'
 import { CoSignHost } from '../components/cosign-host'
 import { NetworkProvider } from '../features/network/network-provider'
@@ -44,13 +46,14 @@ function SafeAreaChrome({ children }: { children: React.ReactNode }) {
 }
 
 export default function Layout() {
-  // Brand fonts (Inter UI + JetBrains Mono data) are bundled in the APK via
-  // @expo-google-fonts — no runtime fetch, no FOUT.
+  // Brand fonts (Space Grotesk display + Plus Jakarta Sans UI + JetBrains Mono
+  // data) are bundled in the APK via @expo-google-fonts — zero runtime fetch.
   const [fontsLoaded] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
+    SpaceGrotesk_600SemiBold,
+    SpaceGrotesk_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
     JetBrainsMono_400Regular,
     JetBrainsMono_500Medium,
   })

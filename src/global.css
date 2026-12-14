@@ -2,116 +2,116 @@
 @import 'uniwind';
 
 /*
- * AEGIS brand — Void Violet (user-specified seeds, hex, WCAG AA verified)
- * Seeds: #000000 (void canvas) · #3E065F (deep) · #700B97 (mid) · #8E05C2 (bright)
- * Vibe: premium consumer wallet-security — Phantom-style restraint, violet spent
- * only on intent. Dark is the hero mode; light derives from the same family.
- * Dark body contrast 19.0:1 · muted 6.9:1 · accent 5.3:1 · CTA label 7.1:1
- * Light body contrast 16.8:1 · muted 6.5:1 · accent 7.9:1 · CTA label 7.1:1
+ * AEGIS brand — Titanium Cobalt (Hardware Security × Stripe/Coinbase Prime)
+ * Machined titanium surfaces (#090B0E / #11141A / #171B22), steel hairline
+ * borders (#232934), crisp cobalt primary intent (#2563EB / #60A5FA), and
+ * ice-cyan (#22D3EE) exclusively for secp256r1 hardware-enclave events.
+ * Dark body contrast 18.0:1 · muted 6.8:1 · primary text 7.75:1 · CTA label 5.17:1
+ * Light body contrast 17.1:1 · primary 6.4:1
  * Source of truth for every color in the app (see brand.md).
  */
 @layer theme {
   :root {
     @variant dark {
-      /* surfaces — elevation is felt, not saturated */
-      --color-background: #000000;
-      --color-card: #0a010f;
-      --color-popover: #0e0115;
-      --color-muted: #06010a;
-      --color-secondary: #120218;
-      --color-accent: #17011f;
-      --color-input: #07010b;
-      --color-border: #261835;
+      /* surfaces — machined titanium & slate */
+      --color-background: #090b0e;
+      --color-card: #11141a;
+      --color-popover: #151921;
+      --color-muted: #171b22;
+      --color-secondary: #1b2029;
+      --color-accent: #1e2533;
+      --color-input: #171b22;
+      --color-border: #232934;
 
       /* text */
-      --color-foreground: #f5f2fa;
-      --color-card-foreground: #f5f2fa;
-      --color-popover-foreground: #f5f2fa;
-      --color-secondary-foreground: #f5f2fa;
-      --color-muted-foreground: #9b8fad;
-      --color-accent-foreground: #f5f2fa;
+      --color-foreground: #f3f5f8;
+      --color-card-foreground: #f3f5f8;
+      --color-popover-foreground: #f3f5f8;
+      --color-secondary-foreground: #f3f5f8;
+      --color-muted-foreground: #8e98a8;
+      --color-accent-foreground: #f3f5f8;
 
       /* brand + states */
-      --color-primary: #a855f7;
-      --color-primary-foreground: #0d0013;
-      --color-primary-strong: #8e05c2;
+      --color-primary: #60a5fa;
+      --color-primary-foreground: #090b0e;
+      --color-primary-strong: #2563eb;
       --color-cta-foreground: #ffffff;
-      --color-ring: #a855f7;
-      --color-success: #4ade80;
+      --color-ring: #60a5fa;
+      --color-success: #34d399;
       --color-warning: #fbbf24;
       --color-danger: #f87171;
       --color-destructive: #dc2626;
       --color-destructive-foreground: #ffffff;
 
       /* gradient stops (RN renders these via expo-linear-gradient) */
-      --color-glow: #1c032b;
-      --color-accent-b: #c084fc;
+      --color-glow: #152033;
+      --color-accent-b: #22d3ee;
 
-      /* hardware secp256r1 signature events (spec v2.1 §5A) */
-      --color-hardware: #c084fc;
+      /* hardware secp256r1 signature events (ice-cyan biometric signal) */
+      --color-hardware: #22d3ee;
     }
 
     @variant light {
       /* surfaces */
-      --color-background: #f7f4fc;
+      --color-background: #f8fafc;
       --color-card: #ffffff;
       --color-popover: #ffffff;
-      --color-muted: #ede8f5;
-      --color-secondary: #f1eaf9;
-      --color-accent: #ebdcf6;
+      --color-muted: #f1f5f9;
+      --color-secondary: #eff4fb;
+      --color-accent: #e2e8f0;
       --color-input: #ffffff;
-      --color-border: #c4bdd1;
+      --color-border: #cbd5e1;
 
       /* text */
-      --color-foreground: #1b1024;
-      --color-card-foreground: #1b1024;
-      --color-popover-foreground: #1b1024;
-      --color-secondary-foreground: #1b1024;
-      --color-muted-foreground: #5d5470;
-      --color-accent-foreground: #1b1024;
+      --color-foreground: #0f172a;
+      --color-card-foreground: #0f172a;
+      --color-popover-foreground: #0f172a;
+      --color-secondary-foreground: #0f172a;
+      --color-muted-foreground: #475569;
+      --color-accent-foreground: #0f172a;
 
       /* brand + states */
-      --color-primary: #7a0aa8;
+      --color-primary: #1d4ed8;
       --color-primary-foreground: #ffffff;
-      --color-primary-strong: #8e05c2;
+      --color-primary-strong: #2563eb;
       --color-cta-foreground: #ffffff;
-      --color-ring: #7a0aa8;
-      --color-success: #15803d;
-      --color-warning: #a16207;
-      --color-danger: #c0292f;
-      --color-destructive: #c62828;
+      --color-ring: #1d4ed8;
+      --color-success: #059669;
+      --color-warning: #b45309;
+      --color-danger: #dc2626;
+      --color-destructive: #dc2626;
       --color-destructive-foreground: #ffffff;
 
       /* gradient stops (RN renders these via expo-linear-gradient) */
-      --color-glow: #efe7f8;
-      --color-accent-b: #9d2fd9;
+      --color-glow: #e8f0fe;
+      --color-accent-b: #0891b2;
 
-      /* hardware secp256r1 signature events (spec v2.1 §5A) */
-      --color-hardware: #8e05c2;
+      /* hardware secp256r1 signature events */
+      --color-hardware: #0891b2;
     }
   }
 }
 
 /*
- * Typography — Inter (UI) + JetBrains Mono (data), bundled locally via
- * @expo-google-fonts and loaded in src/app/_layout.tsx (expo-font) —
+ * Typography — Space Grotesk (display) + Plus Jakarta Sans (UI) + JetBrains Mono (data),
+ * bundled locally via @expo-google-fonts and loaded in src/app/_layout.tsx —
  * no network fetch at runtime, no FOUT.
  */
 @theme {
-  --font-display: Inter_700Bold;
-  --font-body: Inter_400Regular;
-  --font-medium: Inter_500Medium;
-  --font-semibold: Inter_600SemiBold;
-  --font-bold: Inter_700Bold;
+  --font-display: SpaceGrotesk_700Bold;
+  --font-display-semibold: SpaceGrotesk_600SemiBold;
+  --font-body: PlusJakartaSans_400Regular;
+  --font-medium: PlusJakartaSans_500Medium;
+  --font-semibold: PlusJakartaSans_600SemiBold;
+  --font-bold: SpaceGrotesk_700Bold;
   --font-mono: JetBrainsMono_400Regular;
   --font-mono-medium: JetBrainsMono_500Medium;
 }
 
 /*
- * Brand gradients — the violet signature, used strategically (Gradient Trust):
- * one ambient backdrop glow + one accent shimmer. Nothing else gets gradients.
+ * Brand gradients — restrained ambient depth & cobalt-cyan hardware accent.
  */
 @theme static {
-  --gradient-bg: linear-gradient(180deg, #1c032b 0%, #000000 55%);
-  --gradient-accent: linear-gradient(135deg, #8e05c2 0%, #c084fc 100%);
+  --gradient-bg: linear-gradient(180deg, #152033 0%, #11141a 55%);
+  --gradient-accent: linear-gradient(135deg, #2563eb 0%, #22d3ee 100%);
 }

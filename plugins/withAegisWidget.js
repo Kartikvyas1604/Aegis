@@ -1,7 +1,7 @@
 /**
  * Expo config plugin — GATE 4/5 native widget integration.
  *
- * Syncs AegisWidgetProvider (Kotlin), the rounded Void Violet widget layout
+ * Syncs AegisWidgetProvider (Kotlin), the rounded Titanium Cobalt widget layout
  * + drawable, widget metadata, and registers the receiver in AndroidManifest.xml
  * using the configured Android package (`config.android.package`).
  */

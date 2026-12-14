@@ -74,13 +74,14 @@ function Welcome() {
   const insets = useSafeAreaInsets()
   const [connectBusy, setConnectBusy] = useState(false)
 
-  const glowColor = cssColorToRgba(String(useCSSVariable('--color-glow') ?? '#1c032b'))
-  const bgColor = cssColorToRgba(String(useCSSVariable('--color-background') ?? '#000000'))
-  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? '#a855f7'))
+  const glowColor = cssColorToRgba(String(useCSSVariable('--color-glow') ?? '#152033'))
+  const bgColor = cssColorToRgba(String(useCSSVariable('--color-background') ?? '#090b0e'))
+  const primaryColor = cssColorToRgba(String(useCSSVariable('--color-primary') ?? '#60a5fa'))
+  const hardwareColor = cssColorToRgba(String(useCSSVariable('--color-hardware') ?? '#22d3ee'))
 
   return (
     <View className="flex-1 bg-background" style={{ paddingBottom: insets.bottom }}>
-      {/* Single ambient top violet glow (Gradient Trust) */}
+      {/* Single ambient top cobalt depth glow */}
       <LinearGradient
         colors={[glowColor, bgColor]}
         start={{ x: 0.5, y: 0 }}
@@ -102,12 +103,13 @@ function Welcome() {
           <View className="mt-6 flex-row flex-wrap gap-2">
             {FLOW_PILLS.map((pill) => {
               const Icon = pill.icon
+              const iconColor = pill.label === 'Chip Co-Sign' ? hardwareColor : primaryColor
               return (
                 <View
                   key={pill.label}
-                  className="flex-row items-center gap-1.5 rounded-full border border-border bg-card/80 px-3 py-1.5"
+                  className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5"
                 >
-                  <Icon size={13} color={primaryColor} aria-hidden />
+                  <Icon size={13} color={iconColor} aria-hidden />
                   <Text className="text-xs font-medium text-foreground">{pill.label}</Text>
                 </View>
               )
@@ -116,7 +118,7 @@ function Welcome() {
         </View>
 
         {/* Bottom primary CTA + quiet secondary setup link */}
-        <View>
+        <View className="border-t border-border/60 pt-5">
           {Platform.OS === 'ios' ? (
             <>
               <Button

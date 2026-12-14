@@ -27,7 +27,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="AEGIS"
-            android:textColor="#A855F7"
+            android:textColor="#60A5FA"
             android:textSize="12sp"
             android:letterSpacing="0.10"
             android:fontFamily="sans-serif-medium" />
@@ -37,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="↻ Refresh"
-            android:textColor="#C084FC"
+            android:textColor="#22D3EE"
             android:textSize="11sp"
             android:fontFamily="sans-serif-medium"
             android:paddingHorizontal="8dp"
@@ -50,7 +50,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="$0.00"
-        android:textColor="#FFFFFF"
+        android:textColor="#F3F5F8"
         android:textSize="26sp"
         android:fontFamily="sans-serif-medium"
         android:fontFeatureSettings="tnum" />
@@ -61,7 +61,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:text="Hardware-guarded balance"
-        android:textColor="#9B8FAD"
+        android:textColor="#8E98A8"
         android:textSize="11sp" />
 
     <TextView
@@ -70,7 +70,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:text=""
-        android:textColor="#C084FC"
+        android:textColor="#22D3EE"
         android:textSize="11sp"
         android:fontFeatureSettings="tnum" />
 
@@ -89,6 +89,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="Data powered by CoinGecko API"
-        android:textColor="#6E6486"
+        android:textColor="#64748B"
         android:textSize="10sp" />
 </LinearLayout>
