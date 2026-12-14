@@ -20,8 +20,9 @@ const networks = [createSolanaDevnet(), createSolanaLocalnet({ url: 'http://loca
 export const identity: AppIdentity = {
   name: 'AEGIS',
   // Real, fetchable origin — wallets display it and verify the app identity.
-  ...(appIdentityUri ? { uri: appIdentityUri } : {}),
-  ...(appIdentityUri ? { icon: `${appIdentityUri}/identity-icon.png` } : {}),
+  // MWA spec: `uri` is absolute, but `icon` must be a RELATIVE path the wallet
+  // resolves against `uri` (absolute icon URIs are rejected with -32602).
+  ...(appIdentityUri ? { uri: appIdentityUri, icon: '/identity-icon.png' } : {}),
 }
 const queryClient = new QueryClient()
 
