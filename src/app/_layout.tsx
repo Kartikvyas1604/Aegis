@@ -7,7 +7,10 @@ import { useFonts } from 'expo-font'
 import { Slot } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { View } from 'react-native'
-import { SafeAreaProvider } from 'react-native-safe-area-context'
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context'
 import { AppIdentity, createSolanaDevnet, createSolanaLocalnet, MobileWalletProvider } from '../solana/mwa'
 import { CoSignHost } from '../components/cosign-host'
 import { NetworkProvider } from '../features/network/network-provider'
@@ -16,6 +19,23 @@ import { NetworkProvider } from '../features/network/network-provider'
 const networks = [createSolanaDevnet(), createSolanaLocalnet({ url: 'http://localhost:8899' })]
 export const identity: AppIdentity = { name: 'aegis' }
 const queryClient = new QueryClient()
+
+/**
+ * Root safe-area chrome: Android 15+ enforces edge-to-edge, so content draws
+ * under the status bar unless the top inset is applied once, here — every
+ * screen then clears the notification bar automatically.
+ */
+function SafeAreaChrome({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets()
+  return (
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+      <StatusBar style="auto" />
+      {children}
+      {/* Biometric co-sign overlay — pops over any screen */}
+      <CoSignHost />
+    </View>
+  )
+}
 
 export default function Layout() {
   // Brand fonts (Inter UI + JetBrains Mono data) are bundled in the APK via
@@ -40,13 +60,9 @@ export default function Layout() {
         render={({ selectedNetwork }) => (
           <MobileWalletProvider cluster={selectedNetwork} identity={identity}>
             <SafeAreaProvider>
-              <View className="flex-1 bg-background">
-                {/* Follows the system theme so both Ember Slate modes render right */}
-                <StatusBar style="auto" />
+              <SafeAreaChrome>
                 <Slot />
-                {/* Biometric co-sign overlay — pops over any screen */}
-                <CoSignHost />
-              </View>
+              </SafeAreaChrome>
             </SafeAreaProvider>
           </MobileWalletProvider>
         )}

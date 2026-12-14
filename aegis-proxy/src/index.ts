@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { serve } from '@hono/node-server'
 import { WebSocketServer } from 'ws'
 import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
 
 /**
  * aegis-proxy — the production backend (spec §4): Hono HTTP + WebSocket,
@@ -98,6 +99,19 @@ setInterval(() => {
     }
   }
 }, 10_000).unref()
+
+// Identity icon for wallet connect sheets (MWA AppIdentity.icon).
+app.get('/identity-icon.png', (c) => {
+  const iconPath = new URL('../../og-image.png', import.meta.url).pathname
+  try {
+    const icon = readFileSync(iconPath)
+    return new Response(new Uint8Array(icon), {
+      headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' },
+    })
+  } catch {
+    return c.json({ error: { code: 'ICON_MISSING', message: 'identity icon not found' } }, 404)
+  }
+})
 
 app.get('/', (c) =>
   c.json({
