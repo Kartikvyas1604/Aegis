@@ -46,11 +46,15 @@ const RULES: Rule[] = [
     }),
   },
   {
-    match: (m) => /insufficient.{0,24}(lamport|balance|funds)|rent/i.test(m),
+    match: (m) =>
+      /\binsufficient.{0,24}(lamports?|balance|funds)\b|\b(account.?not.?rent.?exempt|funds.?for.?rent|rent.?exempt|rent.?paying|no record of a prior credit)\b/i.test(
+        m,
+      ),
     decode: () => ({
       kind: 'error',
       title: 'Not enough SOL',
-      message: 'Your wallet needs SOL to cover transaction fees and account rent on Solana.',
+      message:
+        'Your wallet needs Devnet SOL for fees and rent. If AEGIS already shows SOL, make sure your wallet app (Phantom/Solflare) is also switched to Devnet in Settings.',
       action: FAUCET,
     }),
   },
@@ -172,11 +176,14 @@ export function decodeError(error: unknown): DecodedError {
       action: RETRY,
     }
   }
+  const cleaned = raw.replace(/;\s*Decode this error by running `npx @solana\/errors decode[^`]*`/g, '').trim()
   return {
     kind: 'error',
     title: 'Something went wrong',
     message:
-      raw.length > 0 && raw.length < 140 ? raw : 'An unexpected error occurred. Nothing moved without your approval.',
+      cleaned.length > 0 && cleaned.length < 220
+        ? cleaned
+        : 'An unexpected error occurred. Nothing moved without your approval.',
     action: RETRY,
   }
 }

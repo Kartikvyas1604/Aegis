@@ -14,4 +14,19 @@ describe('decodeError', () => {
     const decoded = decodeError('AnchorError: HardwareBiometricRequired')
     expect(decoded.title).toBe('Hardware approval required')
   })
+
+  it('does not falsely label errors containing "current" or "different" as Not enough SOL', () => {
+    expect(decodeError('Wallet is on a different network').title).not.toBe('Not enough SOL')
+    expect(decodeError('The current slot has passed').title).not.toBe('Not enough SOL')
+  })
+
+  it('decodes genuine lamport and rent-exemption errors as Not enough SOL', () => {
+    expect(decodeError('Transfer: insufficient lamports 0, need 2039280').title).toBe('Not enough SOL')
+    expect(decodeError('Transaction results in an account with insufficient funds for rent').title).toBe(
+      'Not enough SOL',
+    )
+    expect(decodeError('Attempt to debit an account but found no record of a prior credit').title).toBe(
+      'Not enough SOL',
+    )
+  })
 })

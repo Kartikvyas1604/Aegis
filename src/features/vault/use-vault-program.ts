@@ -49,22 +49,32 @@ export interface InitializeVaultInput {
 
 interface WalletUiKit {
   getTransactionSigner: (address: string, minContextSlot?: number) => never
+  client?: { rpc?: unknown }
 }
 
 function getRpcUrl(): string {
   return process.env.EXPO_PUBLIC_SOLANA_RPC ?? 'https://api.devnet.solana.com'
 }
 
+function getVaultRpc(wallet: WalletUiKit): Rpc<SolanaRpcApi> {
+  if (wallet.client?.rpc) return wallet.client.rpc as Rpc<SolanaRpcApi>
+  return createSolanaRpc(getRpcUrl()) as Rpc<SolanaRpcApi>
+}
+
 async function buildAndSend(
   wallet: WalletUiKit,
   ownerAddress: string,
-  instructions: Instruction[],
+  buildInstructions: (walletSigner: never) => Instruction[] | Promise<Instruction[]>,
 ): Promise<string> {
-  const rpc = createSolanaRpc(getRpcUrl())
-  const { value: latestBlockhash } = await rpc.getLatestBlockhash().send()
+  const rpc = getVaultRpc(wallet)
+  const {
+    context: { slot: minContextSlot },
+    value: latestBlockhash,
+  } = await rpc.getLatestBlockhash().send()
   // The wallet-ui kit's sending signer: kit hands the compiled payload to
   // MWA (authorize → sign → send) — no wire encoding on our side.
-  const walletSigner = wallet.getTransactionSigner(ownerAddress, 0)
+  const walletSigner = wallet.getTransactionSigner(ownerAddress, Number(minContextSlot))
+  const instructions = await buildInstructions(walletSigner)
   let message = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayerSigner(walletSigner, m),
@@ -80,7 +90,7 @@ async function buildAndSend(
 }
 
 async function buildFaucetAirdropIx(
-  wallet: WalletUiKit,
+  walletSigner: never,
   ownerAddress: string,
   quoteMint: string,
   amountRaw: bigint,
@@ -94,7 +104,7 @@ async function buildFaucetAirdropIx(
   })
   const ownerQuoteAta = (await findAtaAddress(ownerAddress, quoteMint))[0]
   return getFaucetAirdropInstruction({
-    payer: wallet.getTransactionSigner(ownerAddress, 0),
+    payer: walletSigner,
     faucetAuthority: faucetAuthority as never,
     mint: { address: quoteMint, role: 1 } as never,
     recipientAta: ownerQuoteAta as never,
@@ -151,95 +161,102 @@ export function useVaultProgram() {
 
   const initializeMutation = useMutation({
     mutationFn: async (input?: InitializeVaultInput): Promise<string> => {
-      if (!wallet.address) throw new Error('Wallet not connected')
+      const ownerAddress = wallet.address
+      if (!ownerAddress) throw new Error('Wallet not connected')
       if (!input) throw new Error('Vault initialization requires the hardware key + policy')
       const quoteMint = getQuoteMint()
       if (!quoteMint) throw new Error('EXPO_PUBLIC_QUOTE_MINT is not set — the devnet quote mint is required.')
 
-      const [vaultPda] = await findVaultPda(wallet.address as never)
+      const [vaultPda] = await findVaultPda(ownerAddress as never)
       const vaultQuoteAta = (await findAtaAddress(vaultPda as string, quoteMint.toString()))[0]
 
-      const initialize = getInitializeVaultInstruction({
-        owner: mobileWallet.getTransactionSigner(wallet.address, 0),
-        vault: vaultPda as never,
-        quoteMint: quoteMint as never,
-        vaultQuoteAta: vaultQuoteAta as never,
-        hardwarePubkey: new Uint8Array(Buffer.from(input.hardwarePubkeyHex, 'hex')),
-        attestationOracle: input.attestationOracle as never,
-        hardCapQuotePerHour: input.hardCapQuotePerHour,
-        maxAutonomousUsdPerHourE6: input.maxAutonomousUsdPerHourE6,
-        minPoolLiquidityUsdE6: input.minPoolLiquidityUsdE6,
-        maxTop10HolderBps: input.maxTop10HolderBps,
-        blockMintable: input.blockMintable,
-        blockFreezable: input.blockFreezable,
-      })
-      return buildAndSend(mobileWallet, wallet.address, [initialize])
+      return buildAndSend(mobileWallet, ownerAddress, (walletSigner) => [
+        getInitializeVaultInstruction({
+          owner: walletSigner,
+          vault: vaultPda as never,
+          quoteMint: quoteMint as never,
+          vaultQuoteAta: vaultQuoteAta as never,
+          hardwarePubkey: new Uint8Array(Buffer.from(input.hardwarePubkeyHex, 'hex')),
+          attestationOracle: input.attestationOracle as never,
+          hardCapQuotePerHour: input.hardCapQuotePerHour,
+          maxAutonomousUsdPerHourE6: input.maxAutonomousUsdPerHourE6,
+          minPoolLiquidityUsdE6: input.minPoolLiquidityUsdE6,
+          maxTop10HolderBps: input.maxTop10HolderBps,
+          blockMintable: input.blockMintable,
+          blockFreezable: input.blockFreezable,
+        }),
+      ])
     },
     onSettled: invalidate,
   })
 
   const depositMutation = useMutation({
     mutationFn: async (amountRaw: bigint): Promise<string> => {
-      if (!wallet.address) throw new Error('Wallet not connected')
+      const ownerAddress = wallet.address
+      if (!ownerAddress) throw new Error('Wallet not connected')
       if (amountRaw <= 0n) throw new Error('Deposit amount must be greater than zero.')
       const quoteMint = getQuoteMint()
       if (!quoteMint) throw new Error('EXPO_PUBLIC_QUOTE_MINT is not set.')
-      const [vaultPda] = await findVaultPda(wallet.address as never)
+      const [vaultPda] = await findVaultPda(ownerAddress as never)
       const vaultQuoteAta = (await findAtaAddress(vaultPda as string, quoteMint.toString()))[0]
-      const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
+      const ownerQuoteAta = (await findAtaAddress(ownerAddress, quoteMint.toString()))[0]
 
-      const deposit = getDepositQuoteInstruction({
-        owner: mobileWallet.getTransactionSigner(wallet.address, 0),
-        vault: vaultPda as never,
-        vaultQuoteAta: vaultQuoteAta as never,
-        ownerQuoteAta: ownerQuoteAta as never,
-        amount: amountRaw,
-      })
-      return buildAndSend(mobileWallet, wallet.address, [deposit])
+      return buildAndSend(mobileWallet, ownerAddress, (walletSigner) => [
+        getDepositQuoteInstruction({
+          owner: walletSigner,
+          vault: vaultPda as never,
+          vaultQuoteAta: vaultQuoteAta as never,
+          ownerQuoteAta: ownerQuoteAta as never,
+          amount: amountRaw,
+        }),
+      ])
     },
     onSettled: invalidate,
   })
 
   const withdrawMutation = useMutation({
     mutationFn: async (amountRaw: bigint): Promise<string> => {
-      if (!wallet.address) throw new Error('Wallet not connected')
+      const ownerAddress = wallet.address
+      if (!ownerAddress) throw new Error('Wallet not connected')
       if (amountRaw <= 0n) throw new Error('Withdraw amount must be greater than zero.')
       const quoteMint = getQuoteMint()
       if (!quoteMint) throw new Error('EXPO_PUBLIC_QUOTE_MINT is not set.')
-      const [vaultPda] = await findVaultPda(wallet.address as never)
+      const [vaultPda] = await findVaultPda(ownerAddress as never)
       const vaultQuoteAta = (await findAtaAddress(vaultPda as string, quoteMint.toString()))[0]
-      const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
+      const ownerQuoteAta = (await findAtaAddress(ownerAddress, quoteMint.toString()))[0]
 
-      const rpc = createSolanaRpc(getRpcUrl()) as Rpc<SolanaRpcApi>
+      const rpc = getVaultRpc(mobileWallet)
       // Use jsonParsed getTokenAccountsByOwner (never hits Solana's 128B base58 limit).
       const ownerAtas = await rpc
         .getTokenAccountsByOwner(
-          wallet.address as never,
+          ownerAddress as never,
           { mint: quoteMint as never },
           { encoding: 'jsonParsed', commitment: 'confirmed' },
         )
         .send()
-      const instructions: Instruction[] = []
-      if (ownerAtas.value.length === 0) {
+      return buildAndSend(mobileWallet, ownerAddress, (walletSigner) => {
+        const instructions: Instruction[] = []
+        if (ownerAtas.value.length === 0) {
+          instructions.push(
+            buildCreateAtaInstruction({
+              payer: ownerAddress,
+              ata: ownerQuoteAta,
+              owner: ownerAddress,
+              mint: quoteMint.toString(),
+            }),
+          )
+        }
         instructions.push(
-          buildCreateAtaInstruction({
-            payer: wallet.address,
-            ata: ownerQuoteAta,
-            owner: wallet.address,
-            mint: quoteMint.toString(),
+          getWithdrawQuoteInstruction({
+            owner: walletSigner,
+            vault: vaultPda as never,
+            vaultQuoteAta: vaultQuoteAta as never,
+            ownerQuoteAta: ownerQuoteAta as never,
+            amount: amountRaw,
           }),
         )
-      }
-      instructions.push(
-        getWithdrawQuoteInstruction({
-          owner: mobileWallet.getTransactionSigner(wallet.address, 0),
-          vault: vaultPda as never,
-          vaultQuoteAta: vaultQuoteAta as never,
-          ownerQuoteAta: ownerQuoteAta as never,
-          amount: amountRaw,
-        }),
-      )
-      return buildAndSend(mobileWallet, wallet.address, instructions)
+        return instructions
+      })
     },
     onSettled: invalidate,
   })
@@ -251,11 +268,13 @@ export function useVaultProgram() {
    */
   const fundDemoTokensMutation = useMutation({
     mutationFn: async (amountRaw: bigint): Promise<string> => {
-      if (!wallet.address) throw new Error('Wallet not connected')
+      const ownerAddress = wallet.address
+      if (!ownerAddress) throw new Error('Wallet not connected')
       const quoteMint = getQuoteMint()
       if (!quoteMint) throw new Error('EXPO_PUBLIC_QUOTE_MINT is not set.')
-      const airdrop = await buildFaucetAirdropIx(mobileWallet, wallet.address, quoteMint.toString(), amountRaw)
-      return buildAndSend(mobileWallet, wallet.address, [airdrop])
+      return buildAndSend(mobileWallet, ownerAddress, async (walletSigner) => [
+        await buildFaucetAirdropIx(walletSigner, ownerAddress, quoteMint.toString(), amountRaw),
+      ])
     },
     onSettled: invalidate,
   })
@@ -272,55 +291,59 @@ export function useVaultProgram() {
       airdropAmountRaw: bigint
       depositAmountRaw: bigint
     }): Promise<string> => {
-      if (!wallet.address) throw new Error('Wallet not connected')
+      const ownerAddress = wallet.address
+      if (!ownerAddress) throw new Error('Wallet not connected')
       const quoteMint = getQuoteMint()
       if (!quoteMint) throw new Error('EXPO_PUBLIC_QUOTE_MINT is not set — the devnet quote mint is required.')
+      if (!input.vaultExists && !input.init) {
+        throw new Error('Vault initialization requires the hardware key + policy')
+      }
+      if (input.vaultExists && input.airdropAmountRaw <= 0n && input.depositAmountRaw <= 0n) {
+        throw new Error('Nothing to deploy or deposit.')
+      }
 
-      const [vaultPda] = await findVaultPda(wallet.address as never)
+      const [vaultPda] = await findVaultPda(ownerAddress as never)
       const vaultQuoteAta = (await findAtaAddress(vaultPda as string, quoteMint.toString()))[0]
-      const ownerQuoteAta = (await findAtaAddress(wallet.address, quoteMint.toString()))[0]
-      const instructions: Instruction[] = []
+      const ownerQuoteAta = (await findAtaAddress(ownerAddress, quoteMint.toString()))[0]
 
-      if (!input.vaultExists) {
-        if (!input.init) throw new Error('Vault initialization requires the hardware key + policy')
-        instructions.push(
-          getInitializeVaultInstruction({
-            owner: mobileWallet.getTransactionSigner(wallet.address, 0),
-            vault: vaultPda as never,
-            quoteMint: quoteMint as never,
-            vaultQuoteAta: vaultQuoteAta as never,
-            hardwarePubkey: new Uint8Array(Buffer.from(input.init.hardwarePubkeyHex, 'hex')),
-            attestationOracle: input.init.attestationOracle as never,
-            hardCapQuotePerHour: input.init.hardCapQuotePerHour,
-            maxAutonomousUsdPerHourE6: input.init.maxAutonomousUsdPerHourE6,
-            minPoolLiquidityUsdE6: input.init.minPoolLiquidityUsdE6,
-            maxTop10HolderBps: input.init.maxTop10HolderBps,
-            blockMintable: input.init.blockMintable,
-            blockFreezable: input.init.blockFreezable,
-          }),
-        )
-      }
-
-      if (input.airdropAmountRaw > 0n) {
-        instructions.push(
-          await buildFaucetAirdropIx(mobileWallet, wallet.address, quoteMint.toString(), input.airdropAmountRaw),
-        )
-      }
-
-      if (input.depositAmountRaw > 0n) {
-        instructions.push(
-          getDepositQuoteInstruction({
-            owner: mobileWallet.getTransactionSigner(wallet.address, 0),
-            vault: vaultPda as never,
-            vaultQuoteAta: vaultQuoteAta as never,
-            ownerQuoteAta: ownerQuoteAta as never,
-            amount: input.depositAmountRaw,
-          }),
-        )
-      }
-
-      if (instructions.length === 0) throw new Error('Nothing to deploy or deposit.')
-      return buildAndSend(mobileWallet, wallet.address, instructions)
+      return buildAndSend(mobileWallet, ownerAddress, async (walletSigner) => {
+        const instructions: Instruction[] = []
+        if (!input.vaultExists && input.init) {
+          instructions.push(
+            getInitializeVaultInstruction({
+              owner: walletSigner,
+              vault: vaultPda as never,
+              quoteMint: quoteMint as never,
+              vaultQuoteAta: vaultQuoteAta as never,
+              hardwarePubkey: new Uint8Array(Buffer.from(input.init.hardwarePubkeyHex, 'hex')),
+              attestationOracle: input.init.attestationOracle as never,
+              hardCapQuotePerHour: input.init.hardCapQuotePerHour,
+              maxAutonomousUsdPerHourE6: input.init.maxAutonomousUsdPerHourE6,
+              minPoolLiquidityUsdE6: input.init.minPoolLiquidityUsdE6,
+              maxTop10HolderBps: input.init.maxTop10HolderBps,
+              blockMintable: input.init.blockMintable,
+              blockFreezable: input.init.blockFreezable,
+            }),
+          )
+        }
+        if (input.airdropAmountRaw > 0n) {
+          instructions.push(
+            await buildFaucetAirdropIx(walletSigner, ownerAddress, quoteMint.toString(), input.airdropAmountRaw),
+          )
+        }
+        if (input.depositAmountRaw > 0n) {
+          instructions.push(
+            getDepositQuoteInstruction({
+              owner: walletSigner,
+              vault: vaultPda as never,
+              vaultQuoteAta: vaultQuoteAta as never,
+              ownerQuoteAta: ownerQuoteAta as never,
+              amount: input.depositAmountRaw,
+            }),
+          )
+        }
+        return instructions
+      })
     },
     onSettled: invalidate,
   })
@@ -333,18 +356,20 @@ export function useVaultProgram() {
       blockMintable: boolean
       blockFreezable: boolean
     }): Promise<string> => {
-      if (!wallet.address) throw new Error('Wallet not connected')
-      const [vaultPda] = await findVaultPda(wallet.address as never)
-      const setPolicy = getSetPolicyInstruction({
-        owner: mobileWallet.getTransactionSigner(wallet.address, 0),
-        vault: vaultPda as never,
-        maxAutonomousUsdPerHourE6: input.maxAutonomousUsdPerHourE6,
-        minPoolLiquidityUsdE6: input.minPoolLiquidityUsdE6,
-        maxTop10HolderBps: input.maxTop10HolderBps,
-        blockMintable: input.blockMintable,
-        blockFreezable: input.blockFreezable,
-      })
-      return buildAndSend(mobileWallet, wallet.address, [setPolicy])
+      const ownerAddress = wallet.address
+      if (!ownerAddress) throw new Error('Wallet not connected')
+      const [vaultPda] = await findVaultPda(ownerAddress as never)
+      return buildAndSend(mobileWallet, ownerAddress, (walletSigner) => [
+        getSetPolicyInstruction({
+          owner: walletSigner,
+          vault: vaultPda as never,
+          maxAutonomousUsdPerHourE6: input.maxAutonomousUsdPerHourE6,
+          minPoolLiquidityUsdE6: input.minPoolLiquidityUsdE6,
+          maxTop10HolderBps: input.maxTop10HolderBps,
+          blockMintable: input.blockMintable,
+          blockFreezable: input.blockFreezable,
+        }),
+      ])
     },
     onSettled: invalidate,
   })
