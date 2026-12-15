@@ -203,6 +203,22 @@ export function toU6(value: number): bigint {
   return BigInt(Math.round(value * 1_000_000))
 }
 
+export function buildMainnetToDevnetMap(mapping: MintMapping): Map<string, string[]> {
+  const reverse = new Map<string, string[]>()
+  const pairs: Array<[string | undefined, string | undefined]> = [
+    [mapping.mainnetSafeMint, mapping.devnetSafeMint],
+    [mapping.mainnetRiskyMint, mapping.devnetRiskyMint],
+    [mapping.mainnetSafeTargetMint, mapping.devnetSafeTargetMint],
+  ]
+  for (const [mainnet, devnet] of pairs) {
+    if (!mainnet || !devnet) continue
+    const existing = reverse.get(mainnet) ?? []
+    if (!existing.includes(devnet)) existing.push(devnet)
+    reverse.set(mainnet, existing)
+  }
+  return reverse
+}
+
 /** 94-byte RiskAttestation layout (spec 4B, little-endian):
  * vault(32) | token_mint(32) | quote_price_usd_e6(8) | pool_liquidity_usd_e6(8)
  * | top10_bps(2) | risk_flags(1) | expires_at_ts(8) | reserved(3) */

@@ -68,7 +68,7 @@ export function TokenIntelCard({
     if (policy.blockFreezable && report.flags.freezable) trippedReasons.push('Freeze authority active')
     const top10Pct = report.top10Bps / 100
     if (top10Pct > policy.maxTop10HolderPct) {
-      trippedReasons.push(`Top-10 holders ${top10Pct.toFixed(1)}% > ${policy.maxTop10HolderPct}% max`)
+      trippedReasons.push(`Top-10 holders ${top10Pct.toFixed(2)}% > ${policy.maxTop10HolderPct}% max`)
     }
     if (report.poolLiquidityUsd < policy.minPoolLiquidityUsd) {
       trippedReasons.push(
@@ -153,7 +153,14 @@ export function TokenIntelCard({
               type="percent"
               context="compact"
               sign="always"
-              className={cn('text-sm', report.priceChange24hPct >= 0 ? 'text-success' : 'text-danger')}
+              className={cn(
+                'text-sm',
+                report.priceChange24hPct > 0
+                  ? 'text-success'
+                  : report.priceChange24hPct < 0
+                    ? 'text-danger'
+                    : 'text-muted-foreground',
+              )}
             />
           </View>
           <Text
