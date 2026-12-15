@@ -13,6 +13,14 @@
   </p>
 </div>
 
+<p align="center">
+  <img src="docs/screenshots/welcome.png" alt="AEGIS Titanium Cobalt Welcome Screen" width="240" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/policy-safe.png" alt="CoinGecko Risk Scanner Passing Policy (BONK)" width="240" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/policy-blocked.png" alt="CoinGecko Risk Scanner Blocked by Policy (Cupsey)" width="240" />
+</p>
+
 ---
 
 ## Judge Guide — Install & Test in 2 Minutes

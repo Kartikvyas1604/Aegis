@@ -199,7 +199,7 @@ export function TokenIntelCard({
             {report.flags.honeypot ? <RiskBadge kind="honeypot" active /> : null}
             <Badge
               severity={report.gtScore >= 80 ? 'safe' : report.gtScore >= 50 ? 'warning' : 'blocked'}
-              label={`GT ${report.gtScore}`}
+              label={`GT ${Number.isFinite(report.gtScore) ? report.gtScore.toFixed(1) : '0.0'}`}
             />
           </View>
 
