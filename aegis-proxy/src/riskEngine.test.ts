@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,12 +6,13 @@ import { Hono } from 'hono'
 import nacl from 'tweetnacl'
 import { WebSocketServer } from 'ws'
 import * as bs58 from './base58'
-import type { CoingeckoClient, PoolEntry, TokenInfo, TopHolder } from './coingecko'
+import { CoingeckoClient, type PoolEntry, type TokenInfo, type TopHolder } from './coingecko'
 import { CoSignRelay, type PushSender } from './coSignRelay'
 import { openDatabase } from './db'
 import { createRateLimiter } from './rateLimiter'
 import {
   ATTESTATION_LEN,
+  CoingeckoDataError,
   RiskEngine,
   buildAttestation,
   buildMainnetToDevnetMap,
@@ -256,5 +257,57 @@ describe('co-sign routes and health status', () => {
     expect(byIdRes.status).toBe(200)
     const after = (await byIdRes.json()) as { status: string }
     expect(after.status).toBe('EXECUTED')
+  })
+})
+
+describe('CoingeckoClient.tokenPrices null & fallback handling', () => {
+  it('ignores null onchain prices and falls back to /simple/token_price/solana', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/onchain/simple/networks/solana/token_price/')) {
+        return new Response(
+          JSON.stringify({
+            data: { attributes: { token_prices: { [TOKEN_B]: null, [TOKEN_A]: '55.5' } } },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+      if (url.includes('/simple/token_price/solana')) {
+        return new Response(JSON.stringify({ [TOKEN_B]: { usd: 0.9997 } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      return new Response('{}', { status: 404 })
+    })
+
+    try {
+      const cg = new CoingeckoClient({ baseUrl: 'https://example.test/api/v3' })
+      const prices = await cg.tokenPrices([TOKEN_B, TOKEN_A])
+      expect(prices[TOKEN_A]).toEqual({ usd: 55.5 })
+      expect(prices[TOKEN_B]).toEqual({ usd: 0.9997 })
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
+
+  it('fails closed in RiskEngine.analyze when upstream returns 0 price', async () => {
+    const kp = nacl.sign.keyPair()
+    const cgMock = {
+      tokenInfo: async (): Promise<TokenInfo> => ({
+        address: TOKEN_B,
+        symbol: 'USDC',
+        mint_authority: 'yes',
+        freeze_authority: 'yes',
+        is_honeypot: 'unknown',
+        gt_score: 79,
+      }),
+      tokenPools: async (): Promise<PoolEntry[]> => [{ address: 'pool-usdc', reserve_in_usd: '10000000' }],
+      topHolders: async (): Promise<TopHolder[]> => [{ percentage: '38' }],
+      tokenPrices: async () => ({ [TOKEN_B]: { usd: 0 } }),
+    } as unknown as CoingeckoClient
+
+    const engine = new RiskEngine(cgMock, kp.secretKey, { mainnetSafeMint: TOKEN_B })
+    await expect(engine.analyze(TOKEN_B)).rejects.toThrow(CoingeckoDataError)
   })
 })

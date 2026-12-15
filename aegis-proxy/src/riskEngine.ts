@@ -85,7 +85,7 @@ export class RiskEngine {
     ])
 
     const price = prices[riskMint]
-    if (!price || typeof price.usd !== 'number') {
+    if (!price || typeof price.usd !== 'number' || !Number.isFinite(price.usd) || price.usd <= 0) {
       throw new CoingeckoDataError(`No live CoinGecko price for ${riskMint}`)
     }
 

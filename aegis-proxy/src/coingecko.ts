@@ -110,19 +110,39 @@ export class CoingeckoClient {
   // All shapes below verified against the live pro-api (data.attributes
   // JSON:API envelopes; numeric fields arrive as strings).
 
-  /** GET /onchain/simple/networks/solana/token_price/{addresses} */
+  /** GET /onchain/simple/networks/solana/token_price/{addresses}
+   * Falls back to GET /simple/token_price/solana when the onchain endpoint
+   * returns null/missing for a mint (e.g. USDC). */
   async tokenPrices(addresses: string[]): Promise<Record<string, { usd: number; usd_market_cap?: number; h24_change_usd?: number }>> {
-    const data = await this.cached(`price:${addresses.join(',')}`, 10_000, () =>
-      this.fetchJson<{ data: { attributes: { token_prices?: Record<string, string> } } }>(
+    if (addresses.length === 0) return {}
+    return this.cached(`price:${addresses.join(',')}`, 10_000, async () => {
+      const data = await this.fetchJson<{ data: { attributes: { token_prices?: Record<string, string | null> } } }>(
         `/onchain/simple/networks/solana/token_price/${addresses.join(',')}`,
-      ),
-    )
-    const prices: Record<string, { usd: number; usd_market_cap?: number; h24_change_usd?: number }> = {}
-    for (const [mint, value] of Object.entries(data.data?.attributes?.token_prices ?? {})) {
-      const usd = Number(value)
-      if (Number.isFinite(usd)) prices[mint] = { usd }
-    }
-    return prices
+      )
+      const prices: Record<string, { usd: number; usd_market_cap?: number; h24_change_usd?: number }> = {}
+      for (const [mint, value] of Object.entries(data.data?.attributes?.token_prices ?? {})) {
+        if (value == null || value === '') continue
+        const usd = Number(value)
+        if (Number.isFinite(usd) && usd > 0) prices[mint] = { usd }
+      }
+      const missing = addresses.filter((mint) => prices[mint] == null)
+      if (missing.length > 0) {
+        try {
+          const fallback = await this.fetchJson<Record<string, { usd?: number | string | null }>>(
+            `/simple/token_price/solana?contract_addresses=${missing.join(',')}&vs_currencies=usd`,
+          )
+          for (const mint of missing) {
+            const raw = fallback[mint]?.usd
+            if (raw == null || raw === '') continue
+            const usd = Number(raw)
+            if (Number.isFinite(usd) && usd > 0) prices[mint] = { usd }
+          }
+        } catch {
+          // Keep whatever valid prices the primary endpoint returned; callers fail closed on missing mints.
+        }
+      }
+      return prices
+    })
   }
 
   /** GET /onchain/networks/solana/tokens/{address}/info */

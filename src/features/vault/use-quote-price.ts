@@ -16,6 +16,9 @@ export function useQuotePriceUsd(mint: string | null, enabled: boolean) {
     queryFn: async (): Promise<number> => {
       if (!mint) throw new Error('Quote mint not configured')
       const report = await proxyClient.tokenRisk(mint)
+      if (!Number.isFinite(report.priceUsd) || report.priceUsd <= 0) {
+        throw new Error('Quote price unavailable')
+      }
       return report.priceUsd
     },
   })

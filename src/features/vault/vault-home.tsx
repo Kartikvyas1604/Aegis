@@ -90,7 +90,7 @@ export function VaultHome({ onOpenPolicy }: VaultHomeProps) {
   const quotePriceQuery = useQuotePriceUsd(quoteMintStr, canPrice)
 
   const vaultUsd =
-    quotePriceQuery.data != null && vault?.quoteRaw != null
+    quotePriceQuery.data != null && quotePriceQuery.data > 0 && vault?.quoteRaw != null
       ? quotePriceQuery.data * (Number(vault.quoteRaw) / 10 ** vault.quoteDecimals)
       : null
 
@@ -319,7 +319,12 @@ export function VaultHome({ onOpenPolicy }: VaultHomeProps) {
                     <View className="flex-row items-baseline gap-1.5">
                       <Text className="text-xs font-medium text-muted-foreground">{quoteSymbol}</Text>
                       <FormattedNumber
-                        value={quotePriceQuery.data ?? summaryQuery.data?.quotePriceUsd ?? null}
+                        value={
+                          quotePriceQuery.data ??
+                          (summaryQuery.data?.quotePriceUsd && summaryQuery.data.quotePriceUsd > 0
+                            ? summaryQuery.data.quotePriceUsd
+                            : null)
+                        }
                         type="token_price"
                         context="detailed"
                         className="text-base"
