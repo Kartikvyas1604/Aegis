@@ -4,7 +4,7 @@
 
 > **Disclaimer:** The summary table below is provided solely for convenience and is not a substitute for the full legal terms of the Apache License, Version 2.0 reproduced below (and in [LICENSE](LICENSE)).
 
-## At-a-Glance Summary
+## Summary
 
 | Permissions | Conditions | Limitations |
 |---|---|---|
