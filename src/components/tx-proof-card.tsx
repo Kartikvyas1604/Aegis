@@ -8,6 +8,7 @@ import { isPreflightPlaceholderSig } from './co-sign-modal'
 import { useNetwork } from '../features/network/use-network'
 import { cn } from '../utils/cn'
 import { cssColorToRgba } from '../utils/css-color'
+import { decodeError } from '../utils/decode-error'
 import { formatRelativeTime, truncateAddress } from '../utils/format'
 
 export interface TxProofCardProps {
@@ -23,6 +24,14 @@ const MODE_LABEL: Record<ActivityEvent['mode'], string> = {
   manual: 'Manual swap',
 }
 
+function formatEventReason(reason: string): string {
+  if (/Solana error #|custom program error:|AnchorError|0x[0-9a-f]{4}/i.test(reason)) {
+    const decoded = decodeError(reason)
+    return `${decoded.title} — ${decoded.message}`
+  }
+  return reason
+}
+
 /**
  * Proof-first timeline row (spec §1: TxProofCard.tsx): truncated signature,
  * exact SPL balance delta, live confirmation status, and 1-tap Solana
@@ -34,6 +43,8 @@ export function TxProofCard({ event, onPress, className }: TxProofCardProps) {
   const mutedColor = cssColorToRgba(String(useCSSVariable('--color-muted-foreground') ?? ''))
   const successColor = cssColorToRgba(String(useCSSVariable('--color-success') ?? ''))
   const dangerColor = cssColorToRgba(String(useCSSVariable('--color-danger') ?? ''))
+
+  const hasExplorerTx = Boolean(event.txSig && !isPreflightPlaceholderSig(event.txSig))
 
   const severity =
     event.mode === 'blocked' ? SEVERITY.blocked : event.mode === 'cosigned' ? SEVERITY.hardware : SEVERITY.safe
@@ -58,26 +69,38 @@ export function TxProofCard({ event, onPress, className }: TxProofCardProps) {
             {formatRelativeTime(event.createdAt)}
           </Text>
         </View>
-        <Text
-          className="font-mono text-xs text-foreground"
-          style={{ fontVariant: ['tabular-nums'] }}
-          numberOfLines={1}
-          ellipsizeMode="middle"
-        >
-          {event.balanceDelta}
-        </Text>
-        <Text className="font-mono text-xs text-muted-foreground" numberOfLines={1}>
-          {truncateAddress(event.txSig, 6)}
-        </Text>
+        {event.balanceDelta ? (
+          <Text
+            className="font-mono text-xs text-foreground"
+            style={{ fontVariant: ['tabular-nums'] }}
+            numberOfLines={1}
+            ellipsizeMode="middle"
+          >
+            {event.balanceDelta}
+          </Text>
+        ) : null}
+        {hasExplorerTx ? (
+          <Text className="font-mono text-xs text-muted-foreground" numberOfLines={1}>
+            {truncateAddress(event.txSig, 6)}
+          </Text>
+        ) : (
+          <Text className="font-mono text-xs text-muted-foreground" numberOfLines={1}>
+            No onchain tx
+          </Text>
+        )}
         {event.reason ? (
           <Text className="text-xs font-body text-muted-foreground" numberOfLines={2}>
-            {event.reason}
+            {formatEventReason(event.reason)}
           </Text>
         ) : null}
       </View>
-      <ChevronRight size={16} color={mutedColor} aria-hidden />
+      {hasExplorerTx ? <ChevronRight size={16} color={mutedColor} aria-hidden /> : null}
     </View>
   )
+
+  if (!hasExplorerTx) {
+    return <View className={cn('min-h-11 rounded-xl border border-border bg-card p-3.5', className)}>{body}</View>
+  }
 
   return (
     <Pressable
@@ -85,9 +108,6 @@ export function TxProofCard({ event, onPress, className }: TxProofCardProps) {
       accessibilityLabel={`${MODE_LABEL[event.mode]} transaction ${truncateAddress(event.txSig, 6)}, ${event.status}. Open in Solana Explorer.`}
       onPress={() => {
         onPress?.()
-        // Spec §5B4: every proof opens the real Explorer/Solscan (cluster
-        // param rides along so devnet txs resolve), but never a placeholder.
-        if (!event.txSig || isPreflightPlaceholderSig(event.txSig)) return
         void openURL(getExplorerUrl(`tx/${event.txSig}`))
       }}
       className={cn(

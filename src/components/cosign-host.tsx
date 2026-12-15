@@ -1,19 +1,18 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { useCoSign } from '../features/cosign/use-cosign'
+import type { RiskReport } from '../api/types'
+import { proxySocket, useCoSign } from '../features/cosign/use-cosign'
 import { useVaultQuery } from '../features/vault/use-vault-query'
 import { haptics, SEVERITY } from '../theme/tokens'
 import { CoSignModal } from './co-sign-modal'
 
 /**
- * Mounts once at the root (spec §5B3): when a COSIGN_REQUIRED relay arrives
- * the overlay pops over ANY screen, with an urgent double-pulse haptic. The
- * modal itself renders the real persisted challenge from aegis-proxy.
- *
- * CRITICAL: the relay routes COSIGN_REQUIRED to subscribers of the VAULT PDA
- * (the bot escalates with challenge.vaultPubkey = vault PDA), so this host
- * subscribes with the vault's PDA — NOT the owner wallet address.
+ * Mounts once at the root (spec §5B3):
+ *  - pops CoSignModal on COSIGN_REQUIRED with an urgent double-pulse haptic
+ *  - forwards live CoinGecko WebSocket PRICE_UPDATE frames into React Query caches
  */
 export function CoSignHost() {
+  const queryClient = useQueryClient()
   const vaultQuery = useVaultQuery()
   const vaultAddress = vaultQuery.data?.address?.toString() ?? null
   const { challenge, approvePhase, approveError, approve, reject, dismiss } = useCoSign(vaultAddress)
@@ -27,6 +26,17 @@ export function CoSignHost() {
     }
     wasChallenge.current = hasChallenge
   }, [challenge])
+
+  useEffect(() => {
+    const off = proxySocket.on((event) => {
+      if (event.type !== 'PRICE_UPDATE') return
+      queryClient.setQueryData<number>(['quote-price', event.mint], event.priceUsd)
+      queryClient.setQueryData<RiskReport>(['token-risk', event.mint], (prev) =>
+        prev ? { ...prev, priceUsd: event.priceUsd } : prev,
+      )
+    })
+    return off
+  }, [queryClient])
 
   if (!challenge) return null
 

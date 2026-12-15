@@ -155,7 +155,8 @@ const RULES: Rule[] = [
 const KNOWN_CODE_TITLES: Record<number, { title: string; message: string }> = {}
 
 export function decodeError(error: unknown): DecodedError {
-  const raw = extractMessage(error)
+  const extracted = extractMessage(error)
+  const raw = expandSolanaKitBase64(extracted)
   for (const rule of RULES) {
     if (rule.match(raw)) return rule.decode(raw)
   }
@@ -185,4 +186,30 @@ function extractMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'message' in error) return String((error as { message: unknown }).message)
   if (typeof error === 'string' && error.trim().length > 0) return error
   return ''
+}
+
+/**
+ * Decodes `@solana/kit` serialized error payloads (`Solana error #-32002;
+ * Decode this error by running ... '<base64>'`) so Anchor logs inside the
+ * base64 URLSearchParams surface cleanly without shell tools.
+ */
+function expandSolanaKitBase64(raw: string): string {
+  const match = raw.match(/npx\s+@solana\/errors\s+decode\s+--\s+-?\d+\s+['"]([A-Za-z0-9+/=]+)['"]/)
+  if (!match?.[1]) return raw
+  try {
+    const decoded =
+      typeof atob === 'function'
+        ? atob(match[1])
+        : typeof Buffer !== 'undefined'
+          ? Buffer.from(match[1], 'base64').toString('utf8')
+          : ''
+    if (!decoded) return raw
+    // Extract only `logs` and `err` so metadata fields like `replacementBlockhash=null`
+    // do not falsely match the "Transaction expired" blockhash rule.
+    const params = new URLSearchParams(decoded)
+    const parts = [params.get('logs'), params.get('err')].filter((v): v is string => Boolean(v && v !== 'null'))
+    return parts.length > 0 ? `${raw}\n${parts.join('\n')}` : `${raw}\n${decodeURIComponent(decoded)}`
+  } catch {
+    return raw
+  }
 }

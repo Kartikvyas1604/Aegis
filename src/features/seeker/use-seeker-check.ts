@@ -1,4 +1,4 @@
-import { address, createSolanaRpc, type Rpc, type SolanaRpcApi } from '@solana/kit'
+import { createSolanaRpc, type Rpc, type SolanaRpcApi } from '@solana/kit'
 import { getSeekerGenesisTokens } from '@solana-mobile/skr-genesis-token'
 import { useQuery } from '@tanstack/react-query'
 import { useWallet } from '../wallet/use-wallet'

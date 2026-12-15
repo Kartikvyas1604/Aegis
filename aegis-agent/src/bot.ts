@@ -368,7 +368,7 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
       log(`escalated to phone: challenge ${challenge.id} — waiting for biometric verdict (2 min)`)
       return 'escalated'
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = formatAgentError(error)
       log(`error: ${message}`)
       try {
         const vault = process.env.VAULT_PUBKEY
@@ -499,13 +499,24 @@ export function createBot(keypair: nacl.SignKeyPair): BotHandle {
         balanceDelta: `-${Number(pending.context.amountIn) / 1_000_000} quote -> +${Number(pending.minOut) / 1_000_000_000} target (raw ${pending.minOut})`,
       })
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = formatAgentError(error)
       log(`hardware co-sign failed: ${message}`)
-      await proxy.record({ challengeId, vaultPubkey: process.env.VAULT_PUBKEY ?? '', mode: 'cosigned', status: 'failed', reason: message })
+      await proxy.record({ challengeId, vaultPubkey: pending.context.vaultPda, mode: 'cosigned', status: 'failed', reason: message })
     }
   }
 
   return { runOnce, connect }
+}
+
+function formatAgentError(error: unknown): string {
+  const sim = error as { context?: { logs?: string[] }; cause?: { context?: { logs?: string[] } } }
+  const logs = sim?.context?.logs ?? sim?.cause?.context?.logs
+  if (Array.isArray(logs)) {
+    const anchorLine = logs.find((l) => /Error Code:|Error Message:|custom program error:/i.test(l))
+    if (anchorLine) return anchorLine.replace(/^Program log:\s*/, '')
+  }
+  const msg = error instanceof Error ? error.message : String(error)
+  return msg.replace(/; Decode this error by running `npx @solana\/errors decode[^`]*`/g, '')
 }
 
 export { VAULT_PROGRAM_ID }

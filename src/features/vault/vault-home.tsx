@@ -271,19 +271,17 @@ export function VaultHome({ onOpenPolicy }: VaultHomeProps) {
             </Pressable>
           ) : null}
 
-          {/* CoinGecko Owner Wallet PnL */}
+          {/* CoinGecko Owner Wallet PnL (when available) or Live Market + Blocked Telemetry */}
           {programConfigured && vault?.exists ? (
-            <Card variant="subtle" className="mb-3">
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-1.5">
-                  <TrendingUp size={13} color={primaryColor} aria-hidden />
-                  <Text className="text-[11px] font-medium text-muted-foreground">Wallet PnL · CoinGecko</Text>
+            hasPnlData ? (
+              <Card variant="subtle" className="mb-3">
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-row items-center gap-1.5">
+                    <TrendingUp size={13} color={primaryColor} aria-hidden />
+                    <Text className="text-[11px] font-medium text-muted-foreground">Wallet PnL · CoinGecko</Text>
+                  </View>
+                  {summaryQuery.isFetching ? <RefreshCw size={12} color={mutedColor} aria-hidden /> : null}
                 </View>
-                {summaryQuery.isFetching ? <RefreshCw size={12} color={mutedColor} aria-hidden /> : null}
-              </View>
-              {summaryQuery.isPending ? (
-                <Skeleton className="mt-2 h-5 w-32" accessibilityLabel="Loading wallet PnL" />
-              ) : hasPnlData ? (
                 <View className="mt-1.5 flex-row items-baseline justify-between">
                   <FormattedNumber
                     value={ownerPnl?.pnlUsd}
@@ -304,12 +302,39 @@ export function VaultHome({ onOpenPolicy }: VaultHomeProps) {
                     </Text>
                   ) : null}
                 </View>
-              ) : (
-                <Text className="mt-1 text-xs font-body text-muted-foreground">
-                  No mainnet PnL history for this devnet wallet yet.
-                </Text>
-              )}
-            </Card>
+              </Card>
+            ) : (
+              <Card variant="subtle" className="mb-3">
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-row items-center gap-1.5">
+                    <TrendingUp size={13} color={primaryColor} aria-hidden />
+                    <Text className="text-[11px] font-medium text-muted-foreground">Live Telemetry · CoinGecko</Text>
+                  </View>
+                  {summaryQuery.isFetching ? <RefreshCw size={12} color={mutedColor} aria-hidden /> : null}
+                </View>
+                {summaryQuery.isPending && quotePriceQuery.isPending ? (
+                  <Skeleton className="mt-2 h-5 w-36" accessibilityLabel="Loading live market telemetry" />
+                ) : (
+                  <View className="mt-1.5 flex-row items-baseline justify-between">
+                    <View className="flex-row items-baseline gap-1.5">
+                      <Text className="text-xs font-medium text-muted-foreground">{quoteSymbol}</Text>
+                      <FormattedNumber
+                        value={quotePriceQuery.data ?? summaryQuery.data?.quotePriceUsd ?? null}
+                        type="token_price"
+                        context="detailed"
+                        className="text-base"
+                      />
+                    </View>
+                    <Text
+                      className="font-mono text-xs text-muted-foreground"
+                      style={{ fontVariant: [...TABULAR_NUMS] }}
+                    >
+                      {summaryQuery.data?.blockedCount ?? 0} attacks blocked
+                    </Text>
+                  </View>
+                )}
+              </Card>
+            )
           ) : null}
 
           {/* Native SOL fee balance — compact hairline row */}
